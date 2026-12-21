@@ -25,7 +25,7 @@
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
-  var db = { start: PLAN.defaultStart, days: {}, shop: {} };
+  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false } };
   var ui = { tab: 'hoy', day: 1, mdow: new Date().getDay(), armed: false, deferred: null };
 
   function dayDate(i) { return addDays(parse(db.start), i - 1); }
@@ -43,6 +43,7 @@
           if (/^\d{4}-\d{2}-\d{2}$/.test(o.start || '')) db.start = o.start;
           db.days = o.days && typeof o.days === 'object' ? o.days : {};
           db.shop = o.shop && typeof o.shop === 'object' ? o.shop : {};
+          if (o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '')) db.reminder = { time: o.reminder.time, rest: !!o.reminder.rest };
         }
         return;
       }
@@ -98,7 +99,7 @@
     var k = key(dayDate(i)), e = db.days[k] || {};
     fn(e);
     var empty = !e.move && !HAB.some(function (h) { return !!e[h[0]]; }) &&
-      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length);
+      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas;
     if (empty) delete db.days[k]; else db.days[k] = e;
     save();
   }
@@ -159,10 +160,12 @@
     var work;
     if (r.checklist) {
       work = r.work.map(function (x, n) {
-        return '<label class="check"><input type="checkbox" data-a="ex" data-i="' + n + '"' + (e.ex && e.ex[n] ? ' checked' : '') + '><span>' + esc(x) + '</span></label>';
+        return '<div class="exrow"><label><input type="checkbox" data-a="ex" data-i="' + n + '"' + (e.ex && e.ex[n] ? ' checked' : '') + '><span>' + esc(x) + '</span></label>' +
+          '<button type="button" class="info" data-a="ficha" data-f="' + esc(x) + '" aria-label="Cómo se hace: ' + esc(x) + '">Cómo se hace</button></div>';
       }).join('');
     } else {
-      work = '<p class="plain">' + esc(r.work[0]) + '</p>';
+      work = '<p class="plain">' + esc(r.work[0]) + '</p>' +
+        (r.ficha ? '<div class="row" style="margin-top:6px"><button type="button" class="btn" data-a="ficha" data-f="' + esc(r.ficha) + '">Cómo hacerlo</button></div>' : '');
     }
     var pills = '';
     if (r.mins) pills += '<span class="pill">' + r.mins + ' min</span>';
@@ -193,6 +196,8 @@
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
+      vTimer(r, e) +
+
       '<section class="card"><h2>Hábitos del día</h2>' +
         '<p class="sub">Marcá cómo estuvo cada uno. El círculo de arriba se calcula solo.</p>' +
         HAB.map(function (h) {
@@ -216,8 +221,10 @@
     var days = PLAN.orden.map(function (dow) {
       var r = PLAN.rutina[dow];
       var items = r.checklist
-        ? '<ul class="ul">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
-        : '<p>' + esc(r.work[0]) + '</p>';
+        ? '<ul class="ul lst">' + r.work.map(function (x) { return '<li><button type="button" class="linkb" data-a="ficha" data-f="' + esc(x) + '">' + esc(x) + '</button></li>'; }).join('') + '</ul>' +
+          '<p class="sub">Tocá un ejercicio para ver cómo se hace.</p>'
+        : '<p>' + esc(r.work[0]) + '</p>' +
+          (r.ficha ? '<div class="row"><button type="button" class="btn" data-a="ficha" data-f="' + esc(r.ficha) + '">Cómo hacerlo</button></div>' : '');
       var pills = (r.series && r.series !== '—' ? '<span class="pill">' + esc(r.series) + '</span>' : '') +
         (r.pausa ? '<span class="pill">' + esc(r.pausa) + '</span>' : '');
       return '<details class="card day t-' + r.type + '"' + (dow === nowDow ? ' open' : '') + '>' +
@@ -300,6 +307,12 @@
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
       inst +
+      '<section class="card"><h2>Recordatorios</h2>' +
+        '<p class="sub">La app sola no puede avisarte con el celular bloqueado. Por eso genera un archivo para tu calendario, con un evento por día y un aviso a la hora que elijas.</p>' +
+        '<div class="field"><label for="rtime">Hora del aviso</label><input type="time" id="rtime" value="' + esc(db.reminder.time) + '"></div>' +
+        '<label class="check"><input type="checkbox" id="rrest"' + (db.reminder.rest ? ' checked' : '') + '><span>Incluir también los días de descanso</span></label>' +
+        '<div class="row"><button type="button" class="btn primary" data-a="ics">Descargar recordatorios</button></div>' +
+        '<p class="sub" style="margin-top:10px">Abrí el archivo descargado y elegí tu app de calendario (Google Calendar o Calendario del iPhone). Se crean eventos desde hoy hasta el día ' + TOTAL + '. Si cambiás la fecha de inicio, descargalo de nuevo.</p></section>' +
       '<section class="card"><h2>Tus datos</h2>' +
         '<p class="sub">Se guardan solo en este dispositivo y no se envían a ningún servidor. Si borrás los datos del navegador, podrías perderlos: descargá una copia de vez en cuando.</p>' +
         '<div class="field"><label for="start">Fecha del día 1</label><input type="date" id="start" value="' + db.start + '"></div>' +
@@ -369,7 +382,8 @@
         if (!o || typeof o.days !== 'object') throw new Error('formato');
         db = {
           start: /^\d{4}-\d{2}-\d{2}$/.test(o.start || '') ? o.start : PLAN.defaultStart,
-          days: o.days, shop: o.shop && typeof o.shop === 'object' ? o.shop : {}
+          days: o.days, shop: o.shop && typeof o.shop === 'object' ? o.shop : {},
+          reminder: o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '') ? { time: o.reminder.time, rest: !!o.reminder.rest } : { time: '18:00', rest: false }
         };
         save();
         ui.day = clampDay(todayIdx());
@@ -382,14 +396,213 @@
     fr.readAsText(file);
   }
 
+  /* ---------- Fichas de ejercicios ---------- */
+  function openFicha(name) {
+    var k = PLAN.alias[name] || name, f = PLAN.fichas[k];
+    if (!f) { toast('Esta ficha todavía no está disponible.'); return; }
+    var li = function (a) { return a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join(''); };
+    var q = encodeURIComponent(k + ' ejercicio técnica correcta');
+    var sheet = $('#sheet');
+    ui.lastFocus = document.activeElement;
+    sheet.setAttribute('aria-label', 'Cómo se hace: ' + k);
+    sheet.innerHTML = '<div class="sheet-bg" data-a="close"></div>' +
+      '<div class="sheet-card t-' + f.t + '">' +
+        '<div class="sheet-head"><div><span class="chip">' + esc(f.m) + '</span><h2>' + esc(k) + '</h2></div>' +
+        '<button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' +
+        '<h3>Cómo se hace</h3><ol class="steps">' + li(f.pasos) + '</ol>' +
+        '<h3>Errores comunes</h3><ul class="ul">' + li(f.errores) + '</ul>' +
+        '<div class="vars"><div class="var easy"><b>Más fácil</b><span>' + esc(f.facil) + '</span></div>' +
+        '<div class="var hard"><b>Más exigente</b><span>' + esc(f.dificil) + '</span></div></div>' +
+        (f.nota ? '<p class="alt"><b>Ojo:</b> ' + esc(f.nota) + '</p>' : '') +
+        '<p class="alt warn"><b>Frená si:</b> ' + esc(PLAN.frenaGeneral) + (f.frena ? ' ' + esc(f.frena) : '') + '</p>' +
+        '<div class="row"><a class="btn" href="https://www.youtube.com/results?search_query=' + q + '" target="_blank" rel="noopener">Buscar un video de ejemplo</a></div>' +
+        '<p class="foot">Guía general. Si algo te genera dudas, consultá a un profesional. El video necesita internet.</p>' +
+      '</div>';
+    sheet.hidden = false;
+    document.body.classList.add('lock');
+    var c = $('.ico2', sheet);
+    if (c) c.focus();
+  }
+
+  function closeFicha() {
+    var sheet = $('#sheet');
+    if (!sheet || sheet.hidden) return;
+    sheet.hidden = true;
+    sheet.innerHTML = '';
+    document.body.classList.remove('lock');
+    try { if (ui.lastFocus && ui.lastFocus.focus) ui.lastFocus.focus(); } catch (e) { /* sin foco previo */ }
+  }
+
+  /* ---------- Cronómetro ---------- */
+  var tm = { mode: 'rest', rest: 60, state: 'idle', left: 60, endAt: 0, base: 0, t0: 0 };
+  var tmId = null, audio = null, lock = null;
+
+  function fmt(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s).padStart(2, '0');
+  }
+  function tmRemain() { return tm.state === 'run' ? Math.max(0, (tm.endAt - Date.now()) / 1000) : tm.left; }
+  function tmElapsed() { return (tm.base + (tm.state === 'run' ? Date.now() - tm.t0 : 0)) / 1000; }
+  function tmShown() { return tm.mode === 'rest' ? Math.ceil(tmRemain()) : tmElapsed(); }
+  function tmPct() { return tm.mode === 'rest' ? (1 - tmRemain() / tm.rest) * 100 : (tmElapsed() % 60) / 60 * 100; }
+
+  function tmUpdate() {
+    var el = $('#tm-time'), b = $('#tm-bar');
+    if (el) el.textContent = fmt(tmShown());
+    if (b) b.style.width = Math.max(0, Math.min(100, tmPct())) + '%';
+  }
+
+  function ensureAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!audio && AC) audio = new AC();
+      if (audio && audio.state === 'suspended') audio.resume();
+    } catch (e) { /* sin sonido */ }
+  }
+  function beep() {
+    if (!audio) return;
+    [0, 0.3, 0.6].forEach(function (d) {
+      var t = audio.currentTime + d, o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g); g.connect(audio.destination);
+      o.start(t); o.stop(t + 0.25);
+    });
+  }
+  function wakeLock(on) {
+    try {
+      if (on && navigator.wakeLock) {
+        navigator.wakeLock.request('screen').then(function (l) {
+          lock = l;
+          l.addEventListener('release', function () { lock = null; });
+        }).catch(function () { /* no disponible */ });
+      } else if (!on && lock) { lock.release(); lock = null; }
+    } catch (e) { /* no disponible */ }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && tm.state === 'run' && !lock) wakeLock(true);
+  });
+
+  function tmClear() { clearInterval(tmId); tmId = null; wakeLock(false); }
+  function tmReset() { tmClear(); tm.state = 'idle'; tm.left = tm.rest; tm.base = 0; }
+  function syncTimerMode() {
+    if (tm.state === 'idle' || tm.state === 'done') {
+      tmReset();
+      tm.mode = PLAN.rutina[dayDate(ui.day).getDay()].checklist ? 'rest' : 'free';
+    }
+  }
+
+  function tmFinish() {
+    tmClear();
+    tm.state = 'done'; tm.left = 0;
+    beep();
+    try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 250]); } catch (e) { /* sin vibración */ }
+    toast('Pausa terminada. ¡A la próxima serie!');
+    render(true);
+  }
+  function tmTick() {
+    if (tm.state === 'run' && tm.mode === 'rest' && tmRemain() <= 0) { tmFinish(); return; }
+    tmUpdate();
+  }
+  function tmToggle() {
+    if (tm.state === 'run') {
+      if (tm.mode === 'rest') tm.left = Math.ceil(tmRemain()); else tm.base += Date.now() - tm.t0;
+      tm.state = 'pause';
+      tmClear();
+      return;
+    }
+    ensureAudio();
+    if (tm.mode === 'rest') {
+      if (tm.state === 'done' || tm.left <= 0) tm.left = tm.rest;
+      tm.endAt = Date.now() + tm.left * 1000;
+    } else {
+      tm.t0 = Date.now();
+    }
+    tm.state = 'run';
+    tmClear();
+    tmId = setInterval(tmTick, 250);
+    wakeLock(true);
+  }
+
+  function vTimer(r, e) {
+    if (r.type === 'descanso') return '';
+    var rest = tm.mode === 'rest';
+    var go = tm.state === 'run' ? 'Pausar' : tm.state === 'pause' ? 'Seguir' : (tm.state === 'done' && rest ? 'Otra pausa' : 'Iniciar');
+    var modes = [['rest', 'Pausa entre series'], ['free', 'Cronómetro libre']].map(function (m) {
+      return '<button type="button" class="mode' + (tm.mode === m[0] ? ' on' : '') + '" data-a="tmode" data-m="' + m[0] + '" aria-pressed="' + (tm.mode === m[0]) + '">' + m[1] + '</button>';
+    }).join('');
+    var chips = rest ? '<div class="tchips" role="group" aria-label="Duración de la pausa">' + [45, 60, 75, 90].map(function (s) {
+      return '<button type="button" class="dchip' + (tm.rest === s ? ' on' : '') + '" data-a="trest" data-s="' + s + '" aria-pressed="' + (tm.rest === s) + '">' + s + ' s</button>';
+    }).join('') + '</div>' : '';
+    var laps = r.checklist
+      ? '<div class="laps"><div><b>Vueltas completadas</b><small>' + esc(r.series.split(' · ')[0]) + ' en el plan</small></div>' +
+        '<div class="step"><button type="button" data-a="lap" data-d="-1" aria-label="Restar una vuelta"' + (e.vueltas ? '' : ' disabled') + '>−</button>' +
+        '<output aria-live="polite">' + (e.vueltas || 0) + '</output>' +
+        '<button type="button" data-a="lap" data-d="1" aria-label="Sumar una vuelta">+</button></div></div>'
+      : '';
+    return '<section class="card timer"><h2>Cronómetro</h2>' +
+      '<div class="modes" role="group" aria-label="Tipo de cronómetro">' + modes + '</div>' + chips +
+      '<div class="tm-time' + (tm.state === 'done' ? ' done' : '') + '" id="tm-time" role="timer">' + fmt(tmShown()) + '</div>' +
+      '<div class="bar"><i id="tm-bar" style="width:' + Math.max(0, Math.min(100, tmPct())).toFixed(1) + '%"></i></div>' +
+      '<div class="row"><button type="button" class="btn primary" data-a="tgo">' + go + '</button>' +
+      '<button type="button" class="btn" data-a="treset">Reiniciar</button></div>' + laps +
+      '<p class="sub" style="margin-top:10px">Mientras corre, la pantalla se mantiene encendida si tu navegador lo permite. Al terminar la pausa suena un aviso y vibra.</p></section>';
+  }
+
+  /* ---------- Recordatorios (calendario) ---------- */
+  function downloadIcs() {
+    var rm = db.reminder, hm = (rm.time || '18:00').split(':').map(Number), today = key(new Date());
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var f = function (d) { return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00'; };
+    var tx = function (s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
+    var fold = function (l) {
+      var out = [], s = l;
+      while (s.length > 70) { out.push(s.slice(0, 70)); s = ' ' + s.slice(70); }
+      out.push(s);
+      return out.join('\r\n');
+    };
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mi rutina equilibrada//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Mi rutina equilibrada'], n = 0;
+    for (var i = 1; i <= TOTAL; i++) {
+      var d = dayDate(i);
+      if (key(d) < today) continue;
+      var r = PLAN.rutina[d.getDay()];
+      if (r.type === 'descanso' && !rm.rest) continue;
+      var s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hm[0], hm[1]);
+      var en = new Date(s.getTime() + (r.mins || 30) * 60000);
+      var title = 'Día ' + i + ' · ' + r.name;
+      var desc = r.work.join(', ') + (r.series && r.series !== '—' ? '\n' + r.series : '') + '\nAbrí la app para registrar tu día.';
+      L.push('BEGIN:VEVENT', 'UID:rutina30-' + key(d) + '@mi-rutina-equilibrada', 'DTSTAMP:' + stamp,
+        'DTSTART:' + f(s), 'DTEND:' + f(en), 'SUMMARY:' + tx(title), 'DESCRIPTION:' + tx(desc),
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + tx(title), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+      n++;
+    }
+    L.push('END:VCALENDAR');
+    if (!n) { toast('No quedan días por delante para crear recordatorios.'); return; }
+    download(L.map(fold).join('\r\n') + '\r\n', 'recordatorios_rutina.ics', 'text/calendar;charset=utf-8');
+  }
+
   /* ---------- Acciones ---------- */
   function act(a, ds) {
     switch (a) {
       case 'tab': ui.tab = ds.t; ui.armed = false; render(false); break;
-      case 'prev': ui.day = clampDay(ui.day - 1); render(true); break;
-      case 'next': ui.day = clampDay(ui.day + 1); render(true); break;
-      case 'today': ui.day = clampDay(todayIdx()); render(true); break;
-      case 'goday': ui.day = +ds.i; ui.tab = 'hoy'; render(false); break;
+      case 'prev': ui.day = clampDay(ui.day - 1); syncTimerMode(); render(true); break;
+      case 'next': ui.day = clampDay(ui.day + 1); syncTimerMode(); render(true); break;
+      case 'today': ui.day = clampDay(todayIdx()); syncTimerMode(); render(true); break;
+      case 'goday': ui.day = +ds.i; ui.tab = 'hoy'; syncTimerMode(); render(false); break;
+      case 'ficha': openFicha(ds.f); break;
+      case 'close': closeFicha(); break;
+      case 'tmode': tmReset(); tm.mode = ds.m; render(true); break;
+      case 'trest': tmReset(); tm.rest = +ds.s; tm.left = tm.rest; render(true); break;
+      case 'tgo': tmToggle(); render(true); break;
+      case 'treset': tmReset(); render(true); break;
+      case 'lap':
+        edit(ui.day, function (e) { e.vueltas = Math.max(0, (e.vueltas || 0) + (+ds.d)); if (!e.vueltas) delete e.vueltas; });
+        render(true); break;
+      case 'ics': downloadIcs(); break;
       case 'set':
         edit(ui.day, function (e) { if (e[ds.k] === ds.v) delete e[ds.k]; else e[ds.k] = ds.v; });
         render(true); break;
@@ -434,8 +647,13 @@
       toast('Fecha de inicio actualizada.');
     } else if (ev.target.id === 'file' && ev.target.files[0]) {
       restore(ev.target.files[0]); ev.target.value = '';
+    } else if (ev.target.id === 'rtime' && /^\d{2}:\d{2}$/.test(ev.target.value)) {
+      db.reminder.time = ev.target.value; save();
+    } else if (ev.target.id === 'rrest') {
+      db.reminder.rest = ev.target.checked; save();
     }
   });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeFicha(); });
   window.addEventListener('beforeinstallprompt', function (ev) {
     ev.preventDefault(); ui.deferred = ev;
     if (ui.tab === 'progreso') render(true);
@@ -444,6 +662,7 @@
   /* ---------- Inicio ---------- */
   load();
   ui.day = clampDay(todayIdx());
+  syncTimerMode();
   render(false);
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

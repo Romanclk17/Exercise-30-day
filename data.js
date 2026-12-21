@@ -80,3 +80,202 @@ const PLAN = {
   alarma: 'Frená la actividad y buscá atención médica ante dolor de pecho, mareos intensos, falta de aire inusual o debilidad marcada.',
   seguridadNutri: 'No se fijan calorías, déficit, objetivos de peso ni porciones restrictivas. No hace falta pesarse. Si hay dudas de salud o nutrición, consultá a un profesional.'
 };
+
+/* ---------- Fichas de ejercicios ---------- */
+PLAN.rutina[2].ficha = 'Ciclismo';
+PLAN.rutina[4].ficha = 'Recuperación activa';
+PLAN.rutina[6].ficha = 'Ciclismo';
+PLAN.alias = { 'Remo': 'Remo con mancuerna' };
+PLAN.frenaGeneral = 'Sentís dolor (no solo cansancio muscular), mareo, falta de aire inusual o molestia en una articulación. Pasá a una versión más fácil o descansá.';
+
+PLAN.fichas = {
+  'Sentadilla a silla': {
+    t: 'fuerza', m: 'Piernas y glúteos',
+    pasos: [
+      'Parate delante de una silla firme, con los pies al ancho de los hombros y las puntas apenas hacia afuera.',
+      'Llevá la cadera hacia atrás y flexioná las rodillas, como si te fueras a sentar.',
+      'Tocá el asiento con la cola sin dejarte caer, con el pecho erguido.',
+      'Empujá el piso con todo el pie para volver a pararte y exhalá al subir.'
+    ],
+    errores: ['Rodillas que se van hacia adentro.', 'Talones que se despegan del piso.', 'Dejarse caer de golpe sobre la silla.', 'Inclinar demasiado el torso hacia adelante.'],
+    facil: 'Usá una silla más alta o apoyá las manos en los muslos.',
+    dificil: 'Bajá en 3 segundos y subí sin ayudarte con las manos.'
+  },
+  'Flexiones inclinadas': {
+    t: 'fuerza', m: 'Pecho, hombros y tríceps',
+    pasos: [
+      'Apoyá las manos en una superficie firme y estable (mesada, mesa pesada o banco), un poco más anchas que los hombros.',
+      'Estirá el cuerpo en una línea recta de la cabeza a los talones, con el abdomen firme.',
+      'Flexioná los codos, sin abrirlos del todo, hasta acercar el pecho al apoyo.',
+      'Empujá para volver, sin trabar los codos arriba.'
+    ],
+    errores: ['Hundir la cadera o levantarla.', 'Abrir los codos hacia los costados.', 'Dejar caer la cabeza.', 'Hacer un recorrido muy corto.'],
+    facil: 'Apoyate en una superficie más alta, como una pared.',
+    dificil: 'Usá una superficie más baja o bajá en 3 segundos.',
+    nota: 'Revisá que el apoyo no se mueva ni se deslice.'
+  },
+  'Remo con mancuerna': {
+    t: 'fuerza', m: 'Espalda y brazos',
+    pasos: [
+      'Apoyá una mano y la rodilla del mismo lado en un banco o silla firme. Con la otra mano tomá la mancuerna, con el brazo colgando.',
+      'Mantené la espalda recta y mirá al piso.',
+      'Llevá el codo hacia la cadera, acercando la mancuerna al costado del torso.',
+      'Hacé una pausa corta arriba y bajá controlado. Terminá las repeticiones de un lado y cambiá.'
+    ],
+    errores: ['Girar el torso para ayudarse.', 'Encorvar la espalda.', 'Tirar solo con el brazo, sin usar la espalda.', 'Usar demasiado peso y dar tirones.'],
+    facil: 'Usá menos carga, por ejemplo una botella con agua.',
+    dificil: 'Hacé una pausa de 2 segundos arriba.',
+    nota: 'Usá la mancuerna de 10 kg solo si mantenés buena técnica.'
+  },
+  'Puente de glúteos': {
+    t: 'fuerza', m: 'Glúteos y parte de atrás del muslo',
+    pasos: [
+      'Acostate boca arriba, con las rodillas flexionadas y los pies apoyados al ancho de la cadera.',
+      'Dejá los brazos a los costados del cuerpo.',
+      'Empujá con los talones y subí la cadera hasta formar una línea recta de hombros a rodillas.',
+      'Apretá los glúteos un segundo arriba y bajá despacio.'
+    ],
+    errores: ['Arquear mucho la zona lumbar al subir.', 'Empujar solo con la punta de los pies.', 'Abrir o cerrar las rodillas.', 'Subir y bajar muy rápido.'],
+    facil: 'Subí menos altura y hacé una pausa más corta.',
+    dificil: 'Mantené 3 segundos arriba en cada repetición.',
+    frena: 'Si te da un calambre fuerte atrás del muslo, bajá y estirá suave.'
+  },
+  'Plancha': {
+    t: 'fuerza', m: 'Abdomen y estabilidad',
+    pasos: [
+      'Apoyá los antebrazos en el piso, con los codos justo debajo de los hombros.',
+      'Estirá el cuerpo en una línea recta de la cabeza a los talones (o a las rodillas, si usás la versión fácil).',
+      'Activá el abdomen y los glúteos, y mirá al piso con el cuello largo.',
+      'Respirá normal y mantené el tiempo del plan (15–30 segundos).'
+    ],
+    errores: ['Hundir la cadera o levantarla.', 'Contener la respiración.', 'Subir los hombros hacia las orejas.', 'Seguir cuando ya perdiste la postura.'],
+    facil: 'Apoyá las rodillas en el piso.',
+    dificil: 'Sumá 5 segundos por serie, sin perder la postura.',
+    frena: 'Si el dolor aparece en la zona lumbar, terminá la serie.'
+  },
+  'Peso muerto rumano liviano': {
+    t: 'fuerza', m: 'Parte de atrás del muslo y glúteos',
+    pasos: [
+      'Parate con los pies al ancho de la cadera y las rodillas apenas flexionadas. Sostené una carga liviana delante de los muslos.',
+      'Llevá la cadera hacia atrás, como si cerraras una puerta con la cola, y bajá la carga pegada a las piernas.',
+      'Mantené la espalda recta y la mirada al piso. Bajá hasta sentir un estiramiento atrás del muslo.',
+      'Empujá la cadera hacia adelante para volver a pararte.'
+    ],
+    errores: ['Redondear la espalda.', 'Flexionar tanto las rodillas que se vuelve una sentadilla.', 'Separar el peso del cuerpo.', 'Bajar más de lo que permite tu espalda recta.'],
+    facil: 'Hacé el movimiento sin carga, o con un palo de escoba.',
+    dificil: 'Bajá en 3 segundos y subí con fuerza.',
+    nota: 'No uses la pesa de 30 kg sin supervisión presencial.',
+    frena: 'Si sentís dolor en la zona lumbar, bajá la carga o hacelo sin peso.'
+  },
+  'Press de hombros liviano': {
+    t: 'fuerza', m: 'Hombros y tríceps',
+    pasos: [
+      'Parate o sentate con el torso erguido y las mancuernas a la altura de los hombros.',
+      'Mantené el abdomen firme y las costillas hacia abajo.',
+      'Empujá hacia arriba hasta estirar casi del todo los brazos, sin arquear la espalda.',
+      'Bajá controlado hasta la altura de los hombros.'
+    ],
+    errores: ['Arquear la zona lumbar.', 'Empujar con ayuda de las piernas.', 'Subir los hombros hacia las orejas.', 'Usar más peso del que controlás.'],
+    facil: 'Hacelo sentado con respaldo y con menos carga.',
+    dificil: 'Bajá en 3 segundos.',
+    frena: 'Si sentís un dolor punzante en el hombro, frená y no lo repitas ese día.'
+  },
+  'Zancada asistida': {
+    t: 'fuerza', m: 'Piernas y glúteos',
+    pasos: [
+      'Parate al lado de una pared o una silla firme para apoyar una mano.',
+      'Da un paso largo hacia atrás con una pierna.',
+      'Flexioná ambas rodillas con el torso erguido. La rodilla de adelante queda sobre el tobillo.',
+      'Empujá con el pie de adelante para volver. Terminá las repeticiones de un lado y cambiá (8–10 por lado).'
+    ],
+    errores: ['Rodilla de adelante que se va hacia adentro.', 'Paso demasiado corto.', 'Inclinar el torso hacia adelante.', 'Apoyarse en la mano más de lo necesario.'],
+    facil: 'Bajá menos profundidad.',
+    dificil: 'Hacela sin apoyo, o bajá en 3 segundos.'
+  },
+  'Bird-dog': {
+    t: 'fuerza', m: 'Zona media y espalda',
+    pasos: [
+      'Ponete en cuatro apoyos: manos bajo los hombros y rodillas bajo la cadera.',
+      'Mantené la espalda neutra y el abdomen levemente activo.',
+      'Estirá un brazo hacia adelante y la pierna contraria hacia atrás, a la altura del cuerpo.',
+      'Hacé una pausa de 1–2 segundos sin que la cadera gire ni la espalda se arquee. Volvé y cambiá de lado.'
+    ],
+    errores: ['Girar la cadera.', 'Subir demasiado la pierna y arquear la espalda.', 'Moverse rápido.', 'Dejar caer el pecho.'],
+    facil: 'Estirá solo el brazo o solo la pierna.',
+    dificil: 'Mantené 5 segundos arriba.'
+  },
+  'Sentadilla sin carga': {
+    t: 'fuerza', m: 'Piernas y glúteos',
+    pasos: [
+      'Parate con los pies al ancho de los hombros y las puntas apenas hacia afuera.',
+      'Llevá los brazos al frente para equilibrarte.',
+      'Mandá la cadera hacia atrás y abajo, con el pecho erguido, hasta donde puedas con los talones apoyados.',
+      'Empujá el piso con todo el pie para subir.'
+    ],
+    errores: ['Rodillas que se van hacia adentro.', 'Talones que se levantan.', 'Torso muy inclinado.', 'Bajar rápido y sin control.'],
+    facil: 'Hacé la sentadilla a silla.',
+    dificil: 'Bajá en 3 segundos y hacé una pausa de 1 segundo abajo.'
+  },
+  'Press de pecho en el suelo': {
+    t: 'fuerza', m: 'Pecho, hombros y tríceps',
+    pasos: [
+      'Acostate boca arriba, con las rodillas flexionadas y los pies apoyados.',
+      'Sostené las mancuernas a los costados del pecho, con los codos apoyados en el piso.',
+      'Empujá hacia arriba hasta estirar los brazos, sin trabar los codos.',
+      'Bajá controlado hasta que los codos toquen el piso suavemente.'
+    ],
+    errores: ['Dejar caer los codos de golpe.', 'Abrir demasiado los codos.', 'Arquear la espalda.', 'Subir los hombros hacia las orejas.'],
+    facil: 'Usá menos carga o hacelo sin peso.',
+    dificil: 'Hacé una pausa de 2 segundos abajo.'
+  },
+  'Elevación de cadera': {
+    t: 'fuerza', m: 'Glúteos',
+    pasos: [
+      'Acostate boca arriba, con las rodillas flexionadas y los pies apoyados al ancho de la cadera.',
+      'Subí la cadera apretando los glúteos, hasta formar una línea recta de hombros a rodillas.',
+      'Mantené 2 segundos arriba. Es el mismo movimiento que el puente de glúteos, pero con pausa.',
+      'Bajá lento, sin dejar caer la cadera.'
+    ],
+    errores: ['Arquear la zona lumbar al subir.', 'Empujar con la punta de los pies.', 'Abrir las rodillas.', 'Bajar de golpe.'],
+    facil: 'Subí menos altura y acortá la pausa.',
+    dificil: 'Mantené 3–4 segundos arriba.'
+  },
+  'Dead bug': {
+    t: 'fuerza', m: 'Abdomen profundo',
+    pasos: [
+      'Acostate boca arriba, con los brazos estirados hacia el techo y las rodillas en 90 grados, en el aire.',
+      'Apoyá bien la zona lumbar contra el piso, sin dejar espacio.',
+      'Bajá despacio un brazo hacia atrás y estirá la pierna contraria hacia adelante, sin despegar la espalda.',
+      'Volvé al centro y cambiá de lado. Exhalá al estirar.'
+    ],
+    errores: ['Despegar la espalda del piso.', 'Moverse rápido.', 'Aguantar la respiración.', 'Estirar la pierna más de lo que controlás.'],
+    facil: 'Mové solo las piernas, o solo los brazos.',
+    dificil: 'Hacelo más lento (4 segundos por repetición).'
+  },
+  'Ciclismo': {
+    t: 'bici', m: 'Piernas y resistencia',
+    pasos: [
+      'Ajustá el asiento: con el pedal abajo, la rodilla debería quedar apenas flexionada.',
+      'Empezá con unos minutos muy suaves para entrar en calor.',
+      'Pedaleá continuo, a un ritmo en el que puedas hablar en frases completas (RPE 4–6 en la moderada, 3–5 en la suave o recreativa).',
+      'Terminá con unos 5 minutos suaves para enfriar.'
+    ],
+    errores: ['Salir demasiado fuerte al principio.', 'Tener el asiento muy bajo.', 'Tensar manos y hombros.', 'No tomar líquidos.'],
+    facil: 'Bajá el ritmo o acortá el tiempo.',
+    dificil: 'Sumá unos minutos antes que subir la velocidad.',
+    nota: 'No busques marcas ni distancia: el objetivo es la regularidad.'
+  },
+  'Recuperación activa': {
+    t: 'rec', m: 'Movilidad y recuperación',
+    pasos: [
+      'Hacé 20 minutos de ciclismo fácil o caminata, a un ritmo muy cómodo (RPE 3–4).',
+      'Después, 10 minutos de movilidad: círculos suaves de hombros, rotaciones lentas de columna acostado, gato-camello en cuatro apoyos y círculos de cadera.',
+      'Movete dentro de un rango cómodo y respirá con calma.',
+      'Terminá con unos respiros profundos.'
+    ],
+    errores: ['Estirar hasta que duela.', 'Rebotar en el estiramiento.', 'Convertirlo en un entrenamiento exigente.', 'Aguantar la respiración.'],
+    facil: 'Hacé solo la caminata y los movimientos más simples.',
+    dificil: 'Sumá 5 minutos de movilidad, nunca más esfuerzo.',
+    nota: 'Es un día para soltar y descansar, no para rendir.'
+  }
+};
