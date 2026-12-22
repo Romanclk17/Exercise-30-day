@@ -86,6 +86,22 @@ PLAN.rutina[2].ficha = 'Ciclismo';
 PLAN.rutina[4].ficha = 'Recuperación activa';
 PLAN.rutina[6].ficha = 'Ciclismo';
 PLAN.alias = { 'Remo': 'Remo con mancuerna' };
+
+/* Fases cronometradas del modo guiado para las sesiones que no son de fuerza: [nombre, minutos, indicación] */
+PLAN.fases = {
+  bici: [
+    ['Entrada en calor suave', 5, 'Pedaleá muy fácil para entrar en calor.'],
+    ['Pedaleo continuo', 20, 'Ritmo en el que puedas hablar en frases completas (RPE 4–6).'],
+    ['Vuelta a la calma', 5, 'Bajá el ritmo y soltá hombros y manos.']
+  ],
+  rec: [
+    ['Ciclismo fácil o caminata', 20, 'Ritmo muy cómodo (RPE 3–4).'],
+    ['Movilidad cómoda', 10, 'Círculos suaves de hombros y cadera, rotaciones lentas de columna. Sin dolor.']
+  ],
+  opc: [
+    ['Paseo cómodo', 30, 'Sin buscar marcas. Podés frenar cuando quieras: el plan sugiere 20–40 minutos.']
+  ]
+};
 PLAN.frenaGeneral = 'Sentís dolor (no solo cansancio muscular), mareo, falta de aire inusual o molestia en una articulación. Pasá a una versión más fácil o descansá.';
 
 PLAN.fichas = {
