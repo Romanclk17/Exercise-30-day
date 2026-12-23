@@ -295,3 +295,169 @@ PLAN.fichas = {
     nota: 'Es un día para soltar y descansar, no para rendir.'
   }
 };
+
+/* ---------- Versión 4 ---------- */
+
+/* Ejercicios que se miden por tiempo: segundos a elegir y valor por defecto. */
+PLAN.holds = {
+  'Plancha': { opts: [15, 20, 30, 45], def: 20 },
+  'Plancha lateral': { opts: [10, 15, 20, 30], def: 15 },
+  'Estiramiento de cadera': { opts: [20, 30, 45], def: 30 }
+};
+
+/* Ejercicios opcionales: la persona elige si los suma al día. sides = se hace de cada lado. */
+PLAN.opcionales = [
+  { n: 'Plancha lateral', dose: '2 series · 15–20 s por lado', sides: true, why: 'Costados del abdomen' },
+  { n: 'Superman', dose: '1–2 series · 8–10 repeticiones', why: 'Espalda baja y glúteos' },
+  { n: 'Elevación de talones', dose: '2 series · 12–15 repeticiones', why: 'Pantorrillas' },
+  { n: 'Curl de bíceps liviano', dose: '2 series · 8–12 repeticiones', why: 'Brazos' },
+  { n: 'Elevación lateral liviana', dose: '2 series · 8–10 repeticiones', why: 'Hombros' },
+  { n: 'Gato-camello', dose: '1 serie · 8 repeticiones lentas', why: 'Movilidad de columna' },
+  { n: 'Estiramiento de cadera', dose: '1–2 series · 20–30 s por lado', sides: true, why: 'Flexibilidad de cadera' }
+];
+
+Object.assign(PLAN.fichas, {
+  'Plancha lateral': {
+    t: 'fuerza', m: 'Costados del abdomen y hombros',
+    pasos: [
+      'Acostate de costado y apoyá el antebrazo en el piso, con el codo justo debajo del hombro.',
+      'Apilá los pies (o apoyá la rodilla de abajo para hacerlo más fácil).',
+      'Levantá la cadera hasta que el cuerpo quede en línea recta, de la cabeza a los pies.',
+      'Aguantá respirando con calma y cambiá de lado.'
+    ],
+    errores: ['Dejar caer la cadera.', 'Girar el pecho hacia el piso.', 'Aguantar la respiración.', 'Encogerse de hombros hacia las orejas.'],
+    facil: 'Apoyá la rodilla de abajo y aguantá menos tiempo.',
+    dificil: 'Sumá 5 segundos por lado antes de cambiar la postura.',
+    nota: 'Si sentís el hombro, bajá a la versión con rodilla apoyada.'
+  },
+  'Superman': {
+    t: 'fuerza', m: 'Espalda baja y glúteos',
+    pasos: [
+      'Acostate boca abajo con los brazos estirados hacia adelante y la frente cerca del piso.',
+      'Levantá un poco brazos y piernas a la vez, sin forzar el cuello: la mirada queda hacia abajo.',
+      'Pausá un segundo arriba y bajá con control.'
+    ],
+    errores: ['Levantar demasiado y arquear la zona lumbar.', 'Mirar hacia adelante y cargar el cuello.', 'Hacerlo rápido, con envión.', 'Aguantar la respiración.'],
+    facil: 'Levantá solo brazos o solo piernas, alternando.',
+    dificil: 'Pausá 3 segundos arriba en cada repetición.',
+    nota: 'La altura es pequeña: lo importante es el control, no subir mucho.',
+    frena: 'Si notás molestia en la zona lumbar, dejá este ejercicio.'
+  },
+  'Elevación de talones': {
+    t: 'fuerza', m: 'Pantorrillas',
+    pasos: [
+      'Parate con los pies al ancho de la cadera, apoyando una mano en una pared o una silla.',
+      'Subí lento sobre la punta de los pies, lo más alto que puedas con control.',
+      'Pausá un segundo arriba y bajá despacio.'
+    ],
+    errores: ['Rebotar abajo.', 'Dejar que los tobillos se abran hacia afuera.', 'Subir muy rápido.', 'Soltar el apoyo y perder el equilibrio.'],
+    facil: 'Hacelo con las dos piernas y apoyando ambas manos.',
+    dificil: 'Hacelo con una sola pierna, manteniendo el apoyo.',
+    nota: 'Bajar despacio (3 segundos) es la parte que más trabaja.'
+  },
+  'Curl de bíceps liviano': {
+    t: 'fuerza', m: 'Brazos (bíceps)',
+    pasos: [
+      'Parate con una mancuerna liviana en cada mano, brazos estirados a los costados y palmas hacia adelante.',
+      'Doblá los codos llevando las mancuernas hacia los hombros, con los codos pegados al cuerpo.',
+      'Bajá despacio hasta estirar los brazos sin trabarlos.'
+    ],
+    errores: ['Balancear el cuerpo para subir el peso.', 'Despegar los codos del cuerpo.', 'Usar un peso que te obligue a hacer trampa.', 'Bajar de golpe.'],
+    facil: 'Hacelo con una botella con agua en cada mano.',
+    dificil: 'Bajá en 3 segundos en cada repetición.',
+    nota: 'Peso liviano y buena técnica: debería sobrarte una o dos repeticiones.'
+  },
+  'Elevación lateral liviana': {
+    t: 'fuerza', m: 'Hombros',
+    pasos: [
+      'Parate con una mancuerna liviana en cada mano, a los costados del cuerpo y con los codos apenas flexionados.',
+      'Subí los brazos hacia los costados hasta la altura de los hombros, sin pasarla.',
+      'Bajá lento, controlando el peso todo el camino.'
+    ],
+    errores: ['Subir los brazos por encima de los hombros.', 'Encogerse de hombros.', 'Usar impulso con el cuerpo.', 'Elegir un peso demasiado pesado.'],
+    facil: 'Hacelo sin peso o con botellas chicas.',
+    dificil: 'Pausá un segundo arriba.',
+    nota: 'Es un ejercicio que se hace con muy poco peso.',
+    frena: 'Si sentís pinchazo o dolor en el hombro, frená.'
+  },
+  'Gato-camello': {
+    t: 'rec', m: 'Movilidad de columna',
+    pasos: [
+      'Apoyate en cuatro apoyos: manos bajo los hombros y rodillas bajo la cadera.',
+      'Al exhalar, redondeá la espalda empujando el piso con las manos (gato).',
+      'Al inhalar, bajá el pecho y mirá apenas hacia adelante, abriendo suave la espalda (camello).',
+      'Alterná lento, siguiendo tu respiración.'
+    ],
+    errores: ['Moverte rápido.', 'Forzar el final del movimiento.', 'Aguantar la respiración.', 'Dejar caer el peso sobre las muñecas.'],
+    facil: 'Reducí el recorrido y movete solo en el rango cómodo.',
+    dificil: 'Sumá una pausa de 2 segundos en cada extremo.',
+    nota: 'Debe sentirse como un movimiento suelto, nunca como un esfuerzo.'
+  },
+  'Estiramiento de cadera': {
+    t: 'rec', m: 'Flexibilidad de cadera',
+    pasos: [
+      'Apoyá una rodilla en el piso (sobre una toalla o almohadilla) y el otro pie adelante, formando una zancada baja.',
+      'Mantené el torso alto y llevá la cadera suavemente hacia adelante hasta sentir estiramiento al frente de la cadera de atrás.',
+      'Respirá hondo y soltá un poco más en cada exhalación; después cambiá de lado.'
+    ],
+    errores: ['Arquear la zona lumbar.', 'Rebotar.', 'Estirar hasta que duela.', 'Inclinar el torso hacia adelante.'],
+    facil: 'Hacé una zancada más corta y apoyate en una silla.',
+    dificil: 'Sumá 10 segundos por lado.',
+    nota: 'Buscá una tensión suave y estable, no dolor.'
+  }
+});
+
+/* Frases para las pausas del modo guiado. Todas cuidan el cuerpo: motivan sin empujar a aguantar dolor. */
+PLAN.frases = {
+  general: [
+    'Cada repetición bien hecha cuenta.',
+    'Lo difícil es empezar, y eso ya lo hiciste.',
+    'Tu cuerpo hoy te lo va a agradecer mañana.',
+    'No hace falta ir rápido, hace falta seguir.',
+    'Respirá hondo: estás haciendo algo bueno por vos.',
+    'Un ejercicio menos para terminar.',
+    'Constancia antes que intensidad.',
+    'Lo que hacés hoy suma, aunque no se note todavía.',
+    'Hoy elegiste moverte. Eso ya es ganar.',
+    'Técnica primero, el resto viene solo.',
+    'Estás más cerca del final que del principio.',
+    'Un paso a la vez, así se llega.',
+    'Tomá aire, soltá los hombros y seguí.',
+    'Lo estás haciendo bien. Seguí a tu ritmo.',
+    'La mejor sesión es la que terminás.',
+    'Hoy le ganás a la excusa.'
+  ],
+  mitad: [
+    '¡Ya pasaste la mitad! Lo más difícil quedó atrás.',
+    'Mitad del camino: seguí así.',
+    'Más de la mitad hecha. Vas muy bien.',
+    'Ya estás en la segunda mitad: a sostener el ritmo.',
+    'Buen avance, ya queda menos de lo que hiciste.'
+  ],
+  ultima: [
+    '¡Último ejercicio! Dalo todo con buena técnica.',
+    'Última parada: después, a disfrutar el logro.',
+    'Falta uno solo. Ya casi estás.',
+    'Cerrá fuerte, con calma y con control.',
+    'Último esfuerzo: lo tenés.'
+  ],
+  inicio: [
+    'Vamos con calma, con buena técnica y a tu ritmo.',
+    'Empezar es lo más difícil. Vamos.',
+    'Hoy sumás un día más a tu rutina.',
+    'Respirá, acomodate y arrancamos.'
+  ],
+  final: [
+    '¡Lo lograste! Tomate un momento para respirar y hidratarte.',
+    'Sesión completa. Tu yo de mañana te lo agradece.',
+    'Un día más sumado. ¡Buen trabajo!',
+    'Terminaste lo que empezaste. Eso es constancia.'
+  ],
+  hold: [
+    'Respirá, no aguantes el aire.',
+    'Apretá el abdomen y mantené el cuerpo en línea.',
+    'Falta poco. Seguí respirando.',
+    'Quietud y control. Vos podés.',
+    'Si perdés la postura, frená: la calidad primero.'
+  ]
+};

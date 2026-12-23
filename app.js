@@ -25,13 +25,19 @@
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
-  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0 };
+  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {} } };
   var ui = { tab: 'hoy', day: 1, week: 1, mdow: new Date().getDay(), armed: false, deferred: null, pop: null, celebrate: false };
   var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
 
   function dayDate(i) { return addDays(parse(db.start), i - 1); }
   function todayIdx() { return Math.round((parse(key(new Date())) - parse(db.start)) / 864e5) + 1; }
   function clampDay(n) { return Math.min(TOTAL, Math.max(1, n)); }
+
+  function normSettings(o) {
+    var h = {};
+    if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (typeof o.hold[k] === 'number') h[k] = o.hold[k]; });
+    return { phrases: !(o && o.phrases === false), hold: h };
+  }
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* sin almacenamiento */ } }
 
@@ -46,6 +52,7 @@
           db.shop = o.shop && typeof o.shop === 'object' ? o.shop : {};
           if (o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '')) db.reminder = { time: o.reminder.time, rest: !!o.reminder.rest };
           if (typeof o.seenWeek === 'number') db.seenWeek = o.seenWeek;
+          db.settings = normSettings(o.settings);
         }
         return;
       }
@@ -101,7 +108,7 @@
     var k = key(dayDate(i)), e = db.days[k] || {};
     fn(e);
     var empty = !e.move && !HAB.some(function (h) { return !!e[h[0]]; }) &&
-      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas;
+      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length);
     if (empty) delete db.days[k]; else db.days[k] = e;
     save();
   }
@@ -162,8 +169,9 @@
     var work;
     if (r.checklist) {
       work = r.work.map(function (x, n) {
-        return '<div class="exrow' + (ui.pop === 'ex' + n ? ' pop' : '') + '"><label><input type="checkbox" data-a="ex" data-i="' + n + '"' + (e.ex && e.ex[n] ? ' checked' : '') + '><span>' + esc(x) + '</span></label>' +
-          '<button type="button" class="info" data-a="ficha" data-f="' + esc(x) + '" aria-label="Cómo se hace: ' + esc(x) + '">Cómo se hace</button></div>';
+        var hb = holdOf(x) ? '<button type="button" class="info tmr" data-a="hold" data-i="' + n + '" aria-label="Temporizador de ' + esc(x) + '">Temporizador</button>' : '';
+        return '<div class="exrow' + (hb ? ' wrap' : '') + (ui.pop === 'ex' + n ? ' pop' : '') + '"><label><input type="checkbox" data-a="ex" data-i="' + n + '"' + (e.ex && e.ex[n] ? ' checked' : '') + '><span>' + esc(x) + '</span></label>' +
+          '<div class="exbtns">' + hb + '<button type="button" class="info" data-a="ficha" data-f="' + esc(x) + '" aria-label="Cómo se hace: ' + esc(x) + '">Cómo se hace</button></div></div>';
       }).join('');
     } else {
       work = '<p class="plain">' + esc(r.work[0]) + '</p>' +
@@ -201,6 +209,8 @@
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
+      vOpt(r, e) +
+
       vTimer(r, e) +
 
       '<section class="card"><h2>Hábitos del día</h2>' +
@@ -218,6 +228,32 @@
         '<textarea id="notes" placeholder="Escribí lo que quieras recordar">' + esc(e.notes || '') + '</textarea></div></section>' +
 
       '<p class="foot">Si estás cansado, con dolor o no te sentís bien, cambiá la sesión por descanso. ' + esc(PLAN.alarma) + '</p>';
+  }
+
+  /* ---------- Ejercicios opcionales ---------- */
+  function vOpt(r, e) {
+    if (!r.checklist) return '';
+    var ch = (e.opt || []).filter(optInfo), done = e.optx || {};
+    var rows = ch.map(function (nm) {
+      var o = optInfo(nm), hb = holdOf(nm) ? '<button type="button" class="info tmr" data-a="hold" data-o="' + esc(nm) + '" aria-label="Temporizador de ' + esc(nm) + '">Temporizador</button>' : '';
+      return '<div class="exrow wrap"><label><input type="checkbox" data-a="optdone" data-o="' + esc(nm) + '"' + (done[nm] ? ' checked' : '') + '><span>' + esc(nm) + '<small class="sub">' + esc(o.dose) + '</small></span></label>' +
+        '<div class="exbtns">' + hb + '<button type="button" class="info" data-a="ficha" data-f="' + esc(nm) + '">Cómo se hace</button>' +
+        '<button type="button" class="info rm" data-a="optdel" data-o="' + esc(nm) + '" aria-label="Quitar ' + esc(nm) + '">Quitar</button></div></div>';
+    }).join('');
+    var free = PLAN.opcionales.filter(function (o) { return ch.indexOf(o.n) < 0; });
+    var chips = free.length ? '<div class="chipwrap">' + free.map(function (o) {
+      return '<button type="button" class="optchip" data-a="optadd" data-o="' + esc(o.n) + '">+ ' + esc(o.n) + '</button>';
+    }).join('') + '</div>' : '';
+    return '<section class="card"><h2>Ejercicios opcionales</h2>' +
+      '<p class="sub">Sumá los que quieras a la sesión de hoy. Son un extra: no cambian el plan.</p>' + rows + chips + '</section>';
+  }
+
+  function vOptList() {
+    return '<h2 class="sub" style="padding:4px 4px 0;font-size:.9rem;text-transform:uppercase;letter-spacing:.04em">Opcionales</h2>' +
+      '<section class="card"><p class="sub">En los días de fuerza podés sumarlos desde la pestaña Hoy.</p><ul class="ul lst">' +
+      PLAN.opcionales.map(function (o) {
+        return '<li><button type="button" class="linkb" data-a="ficha" data-f="' + esc(o.n) + '">' + esc(o.n) + '</button><small class="sub"> · ' + esc(o.dose) + ' · ' + esc(o.why) + '</small></li>';
+      }).join('') + '</ul></section>';
   }
 
   /* ---------- Vista: Rutina ---------- */
@@ -244,7 +280,7 @@
       '</section>' +
       '<section class="card alert"><h2>Frená si aparece esto</h2><p>' + esc(PLAN.alarma) + '</p></section>' +
       '<h2 class="sub" style="padding:4px 4px 0;font-size:.9rem;text-transform:uppercase;letter-spacing:.04em">Semana tipo</h2>' +
-      days;
+      days + vOptList();
   }
 
   /* ---------- Vista: Comidas ---------- */
@@ -409,7 +445,8 @@
           start: /^\d{4}-\d{2}-\d{2}$/.test(o.start || '') ? o.start : PLAN.defaultStart,
           days: o.days, shop: o.shop && typeof o.shop === 'object' ? o.shop : {},
           reminder: o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '') ? { time: o.reminder.time, rest: !!o.reminder.rest } : { time: '18:00', rest: false },
-          seenWeek: +o.seenWeek || 0
+          seenWeek: +o.seenWeek || 0,
+          settings: normSettings(o.settings)
         };
         save();
         ui.day = clampDay(todayIdx());
@@ -435,6 +472,7 @@
       '<div class="sheet-card t-' + f.t + '">' +
         '<div class="sheet-head"><div><span class="chip">' + esc(f.m) + '</span><h2>' + esc(k) + '</h2></div>' +
         '<button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' +
+        (window.Anim && Anim.has(k) ? '<div class="an-box" data-anim="' + esc(k) + '"></div>' : '') +
         '<h3>Cómo se hace</h3><ol class="steps">' + li(f.pasos) + '</ol>' +
         '<h3>Errores comunes</h3><ul class="ul">' + li(f.errores) + '</ul>' +
         '<div class="vars"><div class="var easy"><b>Más fácil</b><span>' + esc(f.facil) + '</span></div>' +
@@ -445,6 +483,7 @@
         '<p class="foot">Guía general. Si algo te genera dudas, consultá a un profesional. El video necesita internet.</p>' +
       '</div>';
     sheet.hidden = false;
+    if (window.Anim) Anim.mountAll(sheet);
     document.body.classList.add('lock');
     var c = $('.ico2', sheet);
     if (c) c.focus();
@@ -721,16 +760,103 @@
     return m ? [+m[1], +(m[2] || m[1])] : [2, 2];
   }
 
-  function gdOpen() {
-    var r = PLAN.rutina[dayDate(ui.day).getDay()];
-    if (r.type === 'descanso') return;
+  /* Ejercicios por tiempo, opcionales y frases */
+  function baseName(n) { return String(n).split(' · ')[0]; }
+  function holdOf(n) { return PLAN.holds[baseName(n)] || null; }
+  function holdSecs(n) {
+    var b = baseName(n), h = PLAN.holds[b];
+    if (!h) return 0;
+    var v = +((db.settings.hold || {})[b]);
+    return h.opts.indexOf(v) >= 0 ? v : h.def;
+  }
+  function optInfo(n) {
+    for (var k = 0; k < PLAN.opcionales.length; k++) if (PLAN.opcionales[k].n === n) return PLAN.opcionales[k];
+    return null;
+  }
+  function chosenOpts(day) { var e = getE(day) || {}; return (e.opt || []).filter(optInfo); }
+  function toggleOpt(day, name) {
+    if (!optInfo(name)) return;
+    edit(day, function (e) {
+      e.opt = e.opt || [];
+      var k = e.opt.indexOf(name);
+      if (k >= 0) { e.opt.splice(k, 1); if (e.optx) delete e.optx[name]; if (!e.opt.length) delete e.opt; }
+      else e.opt.push(name);
+    });
+  }
+  function optSteps(o, steps) {
+    var mk = function (label, last) { return { kind: 'ex', opt: true, name: o.n, base: o.n, label: label, dose: o.dose, last: last }; };
+    if (o.sides) {
+      steps.push(mk(o.n + ' · lado derecho', false));
+      steps.push({ kind: 'rest', secs: 10, pk: 'general', side: true });
+      steps.push(mk(o.n + ' · lado izquierdo', true));
+    } else steps.push(mk(o.n, true));
+  }
+  function stepLabel(s) { return s.opt ? s.label : gd.r.work[s.n]; }
+  function stepBase(s) { return s.opt ? s.base : baseName(gd.r.work[s.n]); }
+
+  function phrase(kind) {
+    var pool = PLAN.frases[kind] || [];
+    if (!pool.length) return '';
+    gd.used = gd.used || {};
+    var avail = pool.filter(function (x) { return !gd.used[x]; });
+    if (!avail.length) { pool.forEach(function (x) { delete gd.used[x]; }); avail = pool; }
+    var p = avail[Math.floor(Math.random() * avail.length)];
+    gd.used[p] = 1;
+    return p;
+  }
+  function qt(s, kind) {
+    if (s.q === undefined) s.q = db.settings.phrases ? phrase(kind) : '';
+    return s.q;
+  }
+  function quote(q) { return q ? '<blockquote class="g-quote">' + esc(q) + '</blockquote>' : ''; }
+
+  function beepShort() {
+    if (!audio) return;
+    var t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 660;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + 0.18);
+  }
+  function beepLong() {
+    if (!audio) return;
+    var t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 1046;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + 0.65);
+    try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) { /* sin vibración */ }
+  }
+
+  function gdNew(r, steps, single) {
     var lp = lapsOf(r);
     tmReset();
-    gd = { day: ui.day, r: r, i: -1, laps: lp[0], lapsMin: lp[0], lapsMax: lp[1], rest: tm.rest, steps: [], run: false, endAt: 0, left: 0, total: 1, t0: 0, armed: false };
+    gd = { day: ui.day, r: r, i: -1, laps: lp[0], lapsMin: lp[0], lapsMax: lp[1], rest: tm.rest, steps: steps || [], run: false, endAt: 0, left: 0, total: 1, t0: Date.now(), armed: false, hp: null, hsel: 0, lastBeep: 0, used: {}, single: !!single, nopt: 0 };
     ui.lastFocus = document.activeElement;
     document.body.classList.add('lock');
     $('#guide').hidden = false;
+  }
+
+  function gdOpen() {
+    var r = PLAN.rutina[dayDate(ui.day).getDay()];
+    if (r.type === 'descanso') return;
+    gdNew(r, [], false);
     gdRender();
+  }
+
+  /* Temporizador suelto desde "Hoy": un solo ejercicio (n >= 0) u opcional (por nombre). */
+  function gdOpenHold(name, n) {
+    var r = PLAN.rutina[dayDate(ui.day).getDay()], steps = [];
+    if (n >= 0) steps.push({ kind: 'ex', n: n, lap: 1 });
+    else if (optInfo(name)) optSteps(optInfo(name), steps);
+    else return;
+    gdNew(r, steps, true);
+    gd.t0 = Date.now();
+    gdGo(0);
   }
 
   function gdBuild() {
@@ -742,9 +868,25 @@
           if (!(v === gd.laps && k === n - 1)) steps.push({ kind: 'rest', secs: gd.rest });
         }
       }
+      var oc = chosenOpts(gd.day);
+      gd.nopt = oc.length;
+      oc.forEach(function (nm) {
+        steps.push({ kind: 'rest', secs: gd.rest });
+        optSteps(optInfo(nm), steps);
+      });
     } else {
-      (PLAN.fases[r.type] || []).forEach(function (f) { steps.push({ kind: 'timed', name: f[0], secs: f[1] * 60, hint: f[2] }); });
+      (PLAN.fases[r.type] || []).forEach(function (f) { steps.push({ kind: 'timed', name: f[0], secs: f[1] * 60, hint: f[2], pk: 'general' }); });
     }
+    var exIdx = [];
+    steps.forEach(function (s, j) { if (s.kind === 'ex') exIdx.push(j); });
+    var mid = Math.ceil(exIdx.length / 2);
+    steps.forEach(function (s, j) {
+      if (s.kind !== 'rest' || s.pk) return;
+      var nx = exIdx.filter(function (q) { return q > j; })[0];
+      if (nx === undefined) { s.pk = 'general'; return; }
+      var pos = exIdx.indexOf(nx);
+      s.pk = pos === exIdx.length - 1 ? 'ultima' : (pos === mid ? 'mitad' : 'general');
+    });
     gd.steps = steps;
   }
 
@@ -756,6 +898,7 @@
     if (i >= gd.steps.length) { gdFinish(); return; }
     gd.i = Math.max(-1, i);
     gd.armed = false;
+    gd.hp = null; gd.lastBeep = 0;
     var s = gd.steps[gd.i];
     ensureAudio();
     if (s && (s.kind === 'rest' || s.kind === 'timed')) {
@@ -763,6 +906,7 @@
       gdId = setInterval(gdTick, 250);
     } else {
       gd.run = false;
+      if (s && s.kind === 'ex' && holdOf(stepBase(s))) { gd.hp = 'idle'; gd.hsel = holdSecs(stepBase(s)); }
     }
     if (gd.i >= 0) wakeLock(true);
     gdRender();
@@ -772,9 +916,40 @@
     beep();
     try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* sin vibración */ }
   }
+
+  /* Cuenta regresiva de un ejercicio por tiempo: 5 s para acomodarse y luego los segundos elegidos. */
+  function gdHoldReady() {
+    gdClear();
+    ensureAudio();
+    gd.hp = 'ready'; gd.total = 5; gd.left = 5; gd.endAt = Date.now() + 5000; gd.run = true; gd.lastBeep = 0;
+    gdId = setInterval(gdTick, 250);
+    gdRender();
+  }
+  function gdHoldRun() {
+    gd.hp = 'run'; gd.total = gd.hsel; gd.left = gd.hsel; gd.endAt = Date.now() + gd.hsel * 1000; gd.run = true; gd.lastBeep = 0;
+    beepLong();
+    gdRender();
+  }
+  function gdHoldCancel() {
+    gdClear();
+    gd.hp = 'idle'; gd.run = false;
+    gdRender();
+  }
+
   function gdTick() {
     if (!gd) { gdClear(); return; }
-    if (gd.run && gdRemain() <= 0) { gdAlert(); gdGo(gd.i + 1); return; }
+    var rem = gdRemain();
+    if (gd.run && rem <= 0) {
+      if (gd.hp === 'ready') { gdHoldRun(); return; }
+      gdAlert();
+      if (gd.hp === 'run') { gdDone(); return; }
+      gdGo(gd.i + 1);
+      return;
+    }
+    if (gd.run && (gd.hp === 'ready' || gd.hp === 'run') && rem <= 3) {
+      var c = Math.ceil(rem);
+      if (c >= 1 && c !== gd.lastBeep) { gd.lastBeep = c; beepShort(); }
+    }
     gdUpdate();
   }
   function gdUpdate() {
@@ -805,9 +980,13 @@
     var s = gd.steps[gd.i], r = gd.r;
     if (!s || s.kind !== 'ex') return;
     edit(gd.day, function (e) {
+      if (s.opt) {
+        if (s.last) { e.optx = e.optx || {}; e.optx[s.name] = true; }
+        return;
+      }
       e.ex = e.ex || {};
       e.ex[s.n] = true;
-      if (s.n === r.work.length - 1) e.vueltas = Math.max(e.vueltas || 0, s.lap);
+      if (!gd.single && s.n === r.work.length - 1) e.vueltas = Math.max(e.vueltas || 0, s.lap);
     });
     gdGo(gd.i + 1);
   }
@@ -815,6 +994,15 @@
   function gdFinish() {
     gdClear();
     var r = gd.r;
+    if (gd.single) {
+      var d = gd.day;
+      edit(d, function (e) {
+        if (r.checklist && !e.move && r.work.every(function (x, n) { return e.ex && e.ex[n]; })) e.move = 'yes';
+      });
+      gdClose();
+      toast('Listo, quedó marcado.');
+      return;
+    }
     edit(gd.day, function (e) {
       if (r.checklist) {
         var all = r.work.every(function (x, n) { return e.ex && e.ex[n]; });
@@ -857,6 +1045,7 @@
     if (!gd) { g.hidden = true; g.innerHTML = ''; return; }
     g.innerHTML = gdHtml();
     gdUpdate();
+    if (window.Anim) Anim.mountAll(g);
     var f = $('.g-focus', g);
     if (f) f.focus({ preventScroll: true });
   }
@@ -865,6 +1054,12 @@
     return '<div class="tchips" role="group">' + vals.map(function (v) {
       return '<button type="button" class="dchip' + (cur === v ? ' on' : '') + '" data-a="' + act + '" data-' + attr + '="' + v + '" aria-pressed="' + (cur === v) + '">' + v + unit + '</button>';
     }).join('') + '</div>';
+  }
+
+  function gRing() {
+    return '<div class="g-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="gr-bg" cx="100" cy="100" r="88"/>' +
+      '<circle class="gr-fg" id="g-ring" cx="100" cy="100" r="88" stroke-dasharray="' + GC.toFixed(1) + '" transform="rotate(-90 100 100)"/></svg>' +
+      '<div class="g-time" id="g-time" role="timer">' + fmt(Math.ceil(gdRemain())) + '</div></div>';
   }
 
   function gdHtml() {
@@ -888,6 +1083,11 @@
         }
         opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([45, 60, 75, 90], gd.rest, 'grest', 's', ' s');
         opts += '<h3>Ejercicios</h3><ol class="steps">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
+        var oc = chosenOpts(gd.day);
+        opts += '<h3>Opcionales (al final)</h3><div class="chipwrap">' + PLAN.opcionales.map(function (o) {
+          var on = oc.indexOf(o.n) >= 0;
+          return '<button type="button" class="optchip' + (on ? ' on' : '') + '" data-a="gopt" data-o="' + esc(o.n) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(o.n) + '</button>';
+        }).join('') + '</div>';
       } else {
         var tot = 0;
         opts += '<h3>Fases</h3><ol class="steps">' + (PLAN.fases[r.type] || []).map(function (f) {
@@ -895,6 +1095,7 @@
           return '<li><b>' + esc(f[0]) + '</b> · ' + f[1] + ' min<br><small class="sub">' + esc(f[2]) + '</small></li>';
         }).join('') + '</ol><p class="sub">Total: ' + tot + ' minutos. Cada fase avisa cuando termina.</p>';
       }
+      opts += '<label class="switch"><input type="checkbox" data-a="gphr"' + (db.settings.phrases ? ' checked' : '') + '><span>Frases motivadoras entre ejercicios</span></label>';
       body = '<div class="g-body t-' + r.type + '"><span class="chip">' + PLAN.tipos[r.type] + '</span><h2 class="g-title">' + esc(r.name) + '</h2>' +
         '<p class="sub">' + (r.checklist ? 'Te voy guiando ejercicio por ejercicio, con la pausa automática.' : 'Un cronómetro por fase, sin que tengas que tocar nada.') + '</p>' + opts +
         '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="gstart">Empezar</button></div></div>';
@@ -903,31 +1104,55 @@
       var t2 = r.checklist
         ? '<div><b>' + tk + '/' + r.work.length + '</b><small>ejercicios</small></div><div><b>' + (e.vueltas || 0) + '</b><small>vueltas</small></div>'
         : '<div><b>' + n + '</b><small>fases</small></div><div><b>' + (r.mins || '—') + '</b><small>min plan</small></div>';
+      if (gd.nopt) {
+        var od = chosenOpts(gd.day).filter(function (nm) { return e.optx && e.optx[nm]; }).length;
+        t2 += '<div><b>' + od + '/' + gd.nopt + '</b><small>opcionales</small></div>';
+      }
+      if (gd.qf === undefined) gd.qf = db.settings.phrases ? phrase('final') : '';
       body = '<div class="g-body g-done t-' + r.type + '"><svg class="g-check" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/><path d="M26 41l10 10 19-21"/></svg>' +
         '<h2 class="g-title" style="text-align:center">¡Sesión completa!</h2><p class="sub" style="text-align:center">Ya quedó marcada en tu registro de hoy.</p>' +
+        quote(gd.qf) +
         '<div class="wk-tiles"><div><b>' + gd.mins + '</b><small>minutos</small></div>' + t2 + '</div>' +
         '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="share" data-m="plan">Compartir mi avance</button>' +
         '<button type="button" class="btn" data-a="gclose">Cerrar</button></div></div>';
     } else if (s.kind === 'ex') {
-      var x = r.work[s.n], fk = PLAN.alias[x] || x, f = PLAN.fichas[fk];
-      var dose = (r.series.split(' · ')[1] || r.series);
-      body = '<div class="g-body t-' + r.type + '"><div class="g-meta"><span class="chip">Vuelta ' + s.lap + ' de ' + gd.laps + '</span><span class="chip n">Ejercicio ' + (s.n + 1) + ' de ' + r.work.length + '</span></div>' +
-        '<h2 class="g-title">' + esc(x) + '</h2>' + (f ? '<p class="sub">' + esc(f.m) + '</p>' : '') +
-        '<p class="g-dose">' + esc(dose) + '</p>' +
-        (f ? '<ol class="steps">' + f.pasos.slice(0, 2).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ol>' +
-          '<button type="button" class="btn" data-a="ficha" data-f="' + esc(x) + '">Ver ficha completa</button>' : '') +
-        '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="gdone">Hecho</button>' +
-        '<div class="row2"><button type="button" class="btn" data-a="gprev">Anterior</button><button type="button" class="btn" data-a="gskip">Saltar</button></div></div></div>';
+      var x = stepLabel(s), bs = stepBase(s), fk = PLAN.alias[bs] || bs, f = PLAN.fichas[fk], hd = holdOf(bs);
+      var nav = gd.single ? '' : '<div class="row2"><button type="button" class="btn" data-a="gprev">Anterior</button><button type="button" class="btn" data-a="gskip">Saltar</button></div>';
+      if (hd && (gd.hp === 'ready' || gd.hp === 'run')) {
+        var ready = gd.hp === 'ready';
+        body = '<div class="g-body t-' + r.type + ' g-rest"><span class="chip">' + (ready ? 'Preparate' : 'Aguantá') + '</span>' +
+          '<h2 class="g-title">' + esc(x) + '</h2>' +
+          (ready ? '<p class="sub">Acomodate en posición. Empezamos en unos segundos.</p>' : '') +
+          gRing() + quote(qt(s, 'hold')) +
+          '<div class="g-actions">' + (ready
+            ? '<button type="button" class="g-big g-focus" data-a="hcancel">Cancelar</button>'
+            : '<div class="row2"><button type="button" class="btn" data-a="gpause">' + (gd.run ? 'Pausar' : 'Seguir') + '</button></div>' +
+              '<button type="button" class="g-big g-focus" data-a="gdone">Terminé</button>') + '</div></div>';
+      } else {
+        var dose = hd ? 'Aguantá ' + gd.hsel + ' segundos' : (s.opt ? s.dose : (r.series.split(' · ')[1] || r.series));
+        var meta = s.opt
+          ? '<span class="chip">Opcional</span>'
+          : '<span class="chip">Vuelta ' + s.lap + ' de ' + gd.laps + '</span><span class="chip n">Ejercicio ' + (s.n + 1) + ' de ' + r.work.length + '</span>';
+        var q1 = (i === 0 && !s.opt && !gd.single) ? quote(qt(s, 'inicio')) : '';
+        body = '<div class="g-body t-' + r.type + '"><div class="g-meta">' + meta + '</div>' +
+          '<h2 class="g-title">' + esc(x) + '</h2>' + (f ? '<p class="sub">' + esc(f.m) + '</p>' : '') +
+          (window.Anim && Anim.has(fk) ? '<div class="an-box sm" data-anim="' + esc(fk) + '"></div>' : '') +
+          '<p class="g-dose">' + esc(dose) + '</p>' + q1 +
+          (hd ? '<h3>Tiempo</h3>' + gdChips(hd.opts, gd.hsel, 'hsecs', 's', ' s') : '') +
+          (f ? '<ol class="steps">' + f.pasos.slice(0, 2).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ol>' +
+            '<button type="button" class="btn" data-a="ficha" data-f="' + esc(bs) + '">Ver ficha completa</button>' : '') +
+          '<div class="g-actions">' + (hd
+            ? '<button type="button" class="g-big g-focus" data-a="hstart">Iniciar temporizador</button><button type="button" class="btn" data-a="gdone">Ya lo hice</button>'
+            : '<button type="button" class="g-big g-focus" data-a="gdone">Hecho</button>') + nav + '</div></div>';
+      }
     } else {
       var nx = gd.steps[i + 1], isRest = s.kind === 'rest', nextTxt;
       if (!nx) nextTxt = 'Fin de la sesión';
-      else if (nx.kind === 'ex') nextTxt = esc(r.work[nx.n]) + ' · vuelta ' + nx.lap + ' de ' + gd.laps;
+      else if (nx.kind === 'ex') nextTxt = esc(stepLabel(nx)) + (nx.opt ? '' : ' · vuelta ' + nx.lap + ' de ' + gd.laps);
       else nextTxt = esc(nx.name);
-      body = '<div class="g-body t-' + r.type + ' g-rest"><span class="chip">' + (isRest ? 'Pausa' : 'Fase ' + (i + 1) + ' de ' + n) + '</span>' +
+      body = '<div class="g-body t-' + r.type + ' g-rest"><span class="chip">' + (isRest ? (s.side ? 'Cambio de lado' : 'Pausa') : 'Fase ' + (i + 1) + ' de ' + n) + '</span>' +
         (isRest ? '' : '<h2 class="g-title">' + esc(s.name) + '</h2><p class="sub">' + esc(s.hint) + '</p>') +
-        '<div class="g-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="gr-bg" cx="100" cy="100" r="88"/>' +
-        '<circle class="gr-fg" id="g-ring" cx="100" cy="100" r="88" stroke-dasharray="' + GC.toFixed(1) + '" transform="rotate(-90 100 100)"/></svg>' +
-        '<div class="g-time" id="g-time" role="timer">' + fmt(Math.ceil(gdRemain())) + '</div></div>' +
+        gRing() + quote(qt(s, s.pk || 'general')) +
         '<p class="g-next">Sigue: <b>' + nextTxt + '</b></p>' +
         '<div class="g-actions"><div class="row2">' + (isRest ? '<button type="button" class="btn" data-a="gplus">+15 s</button>' : '') +
         '<button type="button" class="btn" data-a="gpause">' + (gd.run ? 'Pausar' : 'Seguir') + '</button></div>' +
@@ -1067,6 +1292,19 @@
       case 'next': ui.day = clampDay(ui.day + 1); syncTimerMode(); render(true, true); break;
       case 'today': ui.day = clampDay(todayIdx()); syncTimerMode(); render(true, true); break;
       case 'gopen': gdOpen(); break;
+      case 'gopt': toggleOpt(gd.day, ds.o); gdRender(); break;
+      case 'gphr': db.settings.phrases = !db.settings.phrases; save(); gdRender(); break;
+      case 'hsecs': var hb0 = stepBase(gd.steps[gd.i]); db.settings.hold[hb0] = +ds.s; gd.hsel = +ds.s; save(); gdRender(); break;
+      case 'hstart': gdHoldReady(); break;
+      case 'hcancel': gdHoldCancel(); break;
+      case 'hold':
+        if (ds.o) gdOpenHold(ds.o, -1);
+        else gdOpenHold(PLAN.rutina[dayDate(ui.day).getDay()].work[+ds.i], +ds.i);
+        break;
+      case 'optadd': case 'optdel': toggleOpt(ui.day, ds.o); render(true); break;
+      case 'optdone':
+        edit(ui.day, function (e) { e.optx = e.optx || {}; if (e.optx[ds.o]) delete e.optx[ds.o]; else e.optx[ds.o] = true; });
+        render(true); break;
       case 'gstart': gdBuild(); tm.rest = gd.rest; gd.t0 = Date.now(); gdGo(0); break;
       case 'glaps': gd.laps = +ds.n; gdRender(); break;
       case 'grest': gd.rest = +ds.s; gdRender(); break;

@@ -332,3 +332,33 @@ input[type=time]{border:1px solid var(--line);border-radius:12px;padding:10px 12
 .confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .confetti i{position:absolute;top:-14px;width:9px;height:15px;border-radius:2px;animation:fall 2s ease-in both}
 @media (max-width:380px){.g-title{font-size:1.7rem}.g-time{font-size:3rem}}
+
+/* ---------- v4: figuras animadas ---------- */
+.an-box{display:flex;justify-content:center;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:8px;margin:4px 0 8px}
+.an-box svg{width:100%;max-width:340px;height:auto;display:block}
+.an-box.sm svg{max-width:240px}
+.an-ground{stroke:var(--line);stroke-width:3}
+.an-prop{stroke:var(--slate);stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.an-limb{stroke:var(--ink);stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round}
+.an-torso{stroke:var(--accent);stroke-width:11;stroke-linecap:round}
+.an-head{fill:var(--ink)}
+.an-bell{fill:var(--coral)}
+.an-far{opacity:.45}
+.an-box.static{gap:10px}
+.an-frame{flex:1;min-width:0;text-align:center}
+.an-frame span{display:block;font-size:.78rem;font-weight:700;color:var(--muted)}
+
+/* ---------- v4: temporizador, opcionales y frases ---------- */
+.exbtns{display:flex;gap:6px;flex:0 0 auto}
+.exrow.wrap{flex-wrap:wrap}
+.exrow.wrap .exbtns{flex:1 0 100%;padding:0 0 10px 36px;flex-wrap:wrap}
+.exrow label small{display:block;font-weight:400}
+.info.tmr{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.info.rm{color:var(--coral-t)}
+.chipwrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.optchip{min-height:44px;padding:0 14px;border-radius:999px;border:1px dashed var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:650;font-size:.85rem;cursor:pointer}
+.optchip.on{border-style:solid;border-color:var(--accent);background:var(--teal-soft);color:var(--teal-t)}
+.g-quote{margin:0;padding:12px 14px;border-left:4px solid var(--coral);background:var(--coral-soft);color:var(--ink);border-radius:0 14px 14px 0;font-weight:650;font-style:italic;text-align:left;animation:rise .5s ease both}
+.switch{display:flex;gap:12px;align-items:center;min-height:48px;margin-top:6px;cursor:pointer;font-weight:600}
+.switch input{width:24px;height:24px;accent-color:var(--accent)}
+.g-done .wk-tiles{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
