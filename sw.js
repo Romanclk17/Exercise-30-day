@@ -1,6 +1,6 @@
 /* Service worker: guarda los archivos de la app para que funcione sin conexión.
    Sirve lo guardado al instante y lo actualiza en segundo plano. */
-const VERSION = 'rutina30-v4';
+const VERSION = 'rutina30-v41';
 const FILES = [
   './', 'index.html', 'styles.css', 'data.js', 'anim.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'

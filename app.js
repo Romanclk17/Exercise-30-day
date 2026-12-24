@@ -25,7 +25,7 @@
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
-  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {} } };
+  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true } };
   var ui = { tab: 'hoy', day: 1, week: 1, mdow: new Date().getDay(), armed: false, deferred: null, pop: null, celebrate: false };
   var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
 
@@ -36,7 +36,8 @@
   function normSettings(o) {
     var h = {};
     if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (typeof o.hold[k] === 'number') h[k] = o.hold[k]; });
-    return { phrases: !(o && o.phrases === false), hold: h };
+    var th = o && (o.theme === 'light' || o.theme === 'dark') ? o.theme : 'auto';
+    return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false) };
   }
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* sin almacenamiento */ } }
@@ -310,6 +311,105 @@
       '<p class="foot">' + esc(PLAN.seguridadNutri) + '</p>';
   }
 
+  /* ---------- Apariencia, ajustes y bienvenida ---------- */
+  function applyTheme() {
+    var t = db.settings.theme, root = document.documentElement;
+    if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); else root.removeAttribute('data-theme');
+    var dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', dark ? '#0A1822' : '#0B6E67');
+  }
+
+  function vSettings() {
+    var th = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Noche']].map(function (x) {
+      return '<button type="button" class="dchip' + (db.settings.theme === x[0] ? ' on' : '') + '" data-a="theme" data-v="' + x[0] + '" aria-pressed="' + (db.settings.theme === x[0]) + '">' + x[1] + '</button>';
+    }).join('');
+    return '<section class="card"><h2>Apariencia y ajustes</h2>' +
+      '<h3>Tema</h3><div class="tchips three" role="group" aria-label="Tema visual">' + th + '</div>' +
+      '<p class="sub">Automático sigue la configuración de tu celular.</p>' +
+      '<label class="switch"><input type="checkbox" data-a="swelcome"' + (db.settings.welcome ? ' checked' : '') + '><span>Mensaje de bienvenida al abrir la app</span></label>' +
+      '<label class="switch"><input type="checkbox" data-a="sphr"' + (db.settings.phrases ? ' checked' : '') + '><span>Frases motivadoras en el modo guiado</span></label></section>';
+  }
+
+  var MOODS = [['energia', 'Con mucha energía'], ['bien', 'Bien, normal'], ['cansado', 'Cansado'], ['molestias', 'Con molestias o dolor']];
+  var MOODMSG = {
+    energia: ['¡Qué bueno!', 'Esa energía es un regalo: usala con buena técnica y a un ritmo que puedas sostener.'],
+    bien: ['Perfecto.', 'Un día normal es el mejor momento para sumar una sesión más a tu historia.'],
+    cansado: ['Gracias por contarlo.', 'Hoy andá a tu ritmo: elegí las versiones más fáciles, pausas de 60 segundos y acortá lo que haga falta. Moverte un poco también suma.'],
+    molestias: ['Gracias por avisar.', 'Hoy priorizá lo suave: movilidad o descanso, sin forzar nada. Si la molestia persiste o es fuerte, consultá a un profesional.']
+  };
+
+  function greet() {
+    var h = new Date().getHours();
+    return h < 6 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+  }
+
+  function welcomeHtml() {
+    var inner;
+    if (!ui.mood) {
+      inner = '<h2>¡Hola! ' + greet() + '</h2>' +
+        '<p class="sub">Me alegra que vuelvas. ¿Cómo estuvo tu día y cómo te sentís en este momento?</p>' +
+        '<div class="moods">' + MOODS.map(function (m) {
+          return '<button type="button" class="mood" data-a="wmood" data-m="' + m[0] + '">' + m[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="row"><button type="button" class="btn" data-a="wclose">Ahora no</button></div>';
+    } else {
+      var t = todayIdx(), inPlan = t >= 1 && t <= TOTAL, msg = MOODMSG[ui.mood];
+      var r = inPlan ? PLAN.rutina[dayDate(t).getDay()] : null, e = inPlan ? getE(t) : null;
+      var line, btns;
+      if (t < 1) {
+        line = 'Tu plan empieza el ' + fShort(dayDate(1)) + '. Mientras tanto, podés mirar la rutina.';
+        btns = '<button type="button" class="btn primary" data-a="wday">Ver mi plan</button>';
+      } else if (t > TOTAL) {
+        line = 'Completaste los ' + TOTAL + ' días del plan. ¡Es un gran logro!';
+        btns = '<button type="button" class="btn primary" data-a="wprog">Ver mi progreso</button>';
+      } else if (r.type === 'descanso') {
+        line = 'Hoy el plan propone descanso: recuperarte también es entrenar.';
+        btns = '<button type="button" class="btn primary" data-a="wday">Ver el día</button>';
+      } else if (e && e.move === 'yes') {
+        line = 'Ya completaste tu sesión de hoy. ¡Muy bien!';
+        btns = '<button type="button" class="btn primary" data-a="wday">Ver el día</button>';
+      } else if (ui.mood === 'molestias') {
+        line = 'Si querés, mirá el día y decidí con calma qué hacer.';
+        btns = '<button type="button" class="btn primary" data-a="wday">Ver el día</button>';
+      } else {
+        line = 'Cuando quieras, empezamos tu rutina de hoy: ' + r.name + '.';
+        btns = '<button type="button" class="btn primary go" data-a="wgo">Empezar mi rutina</button><button type="button" class="btn" data-a="wday">Ver el día</button>';
+      }
+      var pool = PLAN.frases.inicio, q = db.settings.phrases && pool.length ? pool[Math.floor(Math.random() * pool.length)] : '';
+      inner = '<h2>' + esc(msg[0]) + '</h2><p>' + esc(msg[1]) + '</p>' +
+        (q ? '<blockquote class="g-quote">' + esc(q) + '</blockquote>' : '') +
+        '<p class="sub">' + esc(line) + '</p><div class="row">' + btns + '<button type="button" class="btn" data-a="wclose">Cerrar</button></div>';
+    }
+    return '<div class="sheet-bg" data-a="wclose"></div><div class="sheet-card welcome-card">' + inner + '</div>';
+  }
+
+  function welcomeRender() {
+    var w = $('#welcome');
+    w.innerHTML = welcomeHtml();
+    var b = $('.mood, .btn.primary', w);
+    if (b) b.focus({ preventScroll: true });
+  }
+  function welcomeOpen() {
+    if (!db.settings.welcome) return;
+    ui.mood = null;
+    $('#welcome').hidden = false;
+    document.body.classList.add('lock');
+    welcomeRender();
+  }
+  function welcomeClose() {
+    var w = $('#welcome');
+    if (!w || w.hidden) return;
+    w.hidden = true; w.innerHTML = '';
+    if (!gd) document.body.classList.remove('lock');
+  }
+  function goToday() {
+    ui.day = clampDay(todayIdx());
+    ui.week = Math.min(WEEKS, Math.ceil(ui.day / 7));
+    ui.tab = 'hoy';
+    syncTimerMode();
+  }
+
   /* ---------- Vista: Progreso ---------- */
   function vProgreso() {
     var s = stats(), t = todayIdx(), cells = '', i;
@@ -349,7 +449,7 @@
       '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
-      inst +
+      inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
         '<p class="sub">La app sola no puede avisarte con el celular bloqueado. Por eso genera un archivo para tu calendario, con un evento por día y un aviso a la hora que elijas.</p>' +
         '<div class="field"><label for="rtime">Hora del aviso</label><input type="time" id="rtime" value="' + esc(db.reminder.time) + '"></div>' +
@@ -499,7 +599,7 @@
   }
 
   /* ---------- Cronómetro ---------- */
-  var tm = { mode: 'rest', rest: 60, state: 'idle', left: 60, endAt: 0, base: 0, t0: 0 };
+  var tm = { mode: 'rest', rest: 30, state: 'idle', left: 30, endAt: 0, base: 0, t0: 0 };
   var tmId = null, audio = null, lock = null;
 
   function fmt(sec) {
@@ -600,7 +700,7 @@
     var modes = [['rest', 'Pausa entre series'], ['free', 'Cronómetro libre']].map(function (m) {
       return '<button type="button" class="mode' + (tm.mode === m[0] ? ' on' : '') + '" data-a="tmode" data-m="' + m[0] + '" aria-pressed="' + (tm.mode === m[0]) + '">' + m[1] + '</button>';
     }).join('');
-    var chips = rest ? '<div class="tchips" role="group" aria-label="Duración de la pausa">' + [45, 60, 75, 90].map(function (s) {
+    var chips = rest ? '<div class="tchips" role="group" aria-label="Duración de la pausa">' + [20, 30, 45, 60].map(function (s) {
       return '<button type="button" class="dchip' + (tm.rest === s ? ' on' : '') + '" data-a="trest" data-s="' + s + '" aria-pressed="' + (tm.rest === s) + '">' + s + ' s</button>';
     }).join('') + '</div>' : '';
     var laps = r.checklist
@@ -845,6 +945,7 @@
     var r = PLAN.rutina[dayDate(ui.day).getDay()];
     if (r.type === 'descanso') return;
     gdNew(r, [], false);
+    if (ui.mood === 'cansado') gd.rest = 60;
     gdRender();
   }
 
@@ -1081,7 +1182,7 @@
           var lv = []; for (k = gd.lapsMin; k <= gd.lapsMax; k++) lv.push(k);
           opts += '<h3>Vueltas</h3>' + gdChips(lv, gd.laps, 'glaps', 'n', '');
         }
-        opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([45, 60, 75, 90], gd.rest, 'grest', 's', ' s');
+        opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([20, 30, 45, 60], gd.rest, 'grest', 's', ' s');
         opts += '<h3>Ejercicios</h3><ol class="steps">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
         var oc = chosenOpts(gd.day);
         opts += '<h3>Opcionales (al final)</h3><div class="chipwrap">' + PLAN.opcionales.map(function (o) {
@@ -1305,6 +1406,14 @@
       case 'optdone':
         edit(ui.day, function (e) { e.optx = e.optx || {}; if (e.optx[ds.o]) delete e.optx[ds.o]; else e.optx[ds.o] = true; });
         render(true); break;
+      case 'theme': db.settings.theme = ds.v; save(); applyTheme(); render(true); break;
+      case 'swelcome': db.settings.welcome = !db.settings.welcome; save(); render(true); break;
+      case 'sphr': db.settings.phrases = !db.settings.phrases; save(); render(true); break;
+      case 'wmood': ui.mood = ds.m; welcomeRender(); break;
+      case 'wclose': welcomeClose(); break;
+      case 'wday': welcomeClose(); goToday(); render(false); break;
+      case 'wprog': welcomeClose(); ui.tab = 'progreso'; render(false); break;
+      case 'wgo': welcomeClose(); goToday(); render(false); gdOpen(); break;
       case 'gstart': gdBuild(); tm.rest = gd.rest; gd.t0 = Date.now(); gdGo(0); break;
       case 'glaps': gd.laps = +ds.n; gdRender(); break;
       case 'grest': gd.rest = +ds.s; gdRender(); break;
@@ -1393,7 +1502,8 @@
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
-    if (!$('#sheet').hidden) closeFicha();
+    if (!$('#welcome').hidden) welcomeClose();
+    else if (!$('#sheet').hidden) closeFicha();
     else if (gd) { gd.armed = !gd.armed; gdRender(); }
   });
   window.addEventListener('beforeinstallprompt', function (ev) {
@@ -1403,10 +1513,12 @@
 
   /* ---------- Inicio ---------- */
   load();
+  applyTheme();
   ui.day = clampDay(todayIdx());
   ui.week = Math.min(WEEKS, Math.ceil(ui.day / 7));
   syncTimerMode();
   render(false);
+  welcomeOpen();
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', function () {

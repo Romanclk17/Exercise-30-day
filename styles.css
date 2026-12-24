@@ -1,14 +1,14 @@
 /* Plan visual: mañana fresca. Fondo azul grisáceo, tinta marino, acento verde azulado;
    coral para fuerza, amarillo para opcional. Una columna en el celular con barra inferior. */
 :root{
-  --bg:#EDF3F6;--surface:#FFFFFF;--ink:#0F2A3D;--muted:#566B7A;--line:#D5E1E7;
+  --bg:#F6F8F9;--surface:#FFFFFF;--ink:#14212B;--muted:#586976;--line:#E1E8EC;
   --accent:#00806F;--on-accent:#FFFFFF;
-  --coral:#E9502B;--coral-t:#B23212;--coral-soft:#FFE3DA;
-  --teal:#00A08F;--teal-t:#00695D;--teal-soft:#D6F1EC;
-  --blue:#2F6FB5;--blue-t:#1F5791;--blue-soft:#DCEBFA;
-  --sun:#E5A100;--sun-t:#8A5D00;--sun-soft:#FFF0CC;
-  --slate:#8B9FAC;--slate-t:#445966;--slate-soft:#E4EBEF;
-  --hero-a:#0F2A3D;--hero-b:#0B6E67;
+  --coral:#E9502B;--coral-t:#B23212;--coral-soft:#FFE9E1;
+  --teal:#00A08F;--teal-t:#00695D;--teal-soft:#DDF3EF;
+  --blue:#2F6FB5;--blue-t:#1F5791;--blue-soft:#E3EFFB;
+  --sun:#E5A100;--sun-t:#8A5D00;--sun-soft:#FFF4D6;
+  --slate:#8B9FAC;--slate-t:#445966;--slate-soft:#EDF2F5;
+  --hero-a:#0B6E67;--hero-b:#14958A;
   --font:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
   --r:18px;color-scheme:light;
 }
@@ -362,3 +362,15 @@ input[type=time]{border:1px solid var(--line);border-radius:12px;padding:10px 12
 .switch{display:flex;gap:12px;align-items:center;min-height:48px;margin-top:6px;cursor:pointer;font-weight:600}
 .switch input{width:24px;height:24px;accent-color:var(--accent)}
 .g-done .wk-tiles{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+.an-note{flex:1 0 100%;margin:4px 0 0;text-align:center;font-size:.78rem;color:var(--muted)}
+.an-box{flex-wrap:wrap}
+
+/* ---------- v4.1: bienvenida y ajustes ---------- */
+.tchips.three{grid-template-columns:repeat(3,1fr)}
+.moods{display:grid;gap:10px;margin:14px 0}
+.mood{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:650;text-align:left;padding:0 16px;cursor:pointer}
+.mood:active{transform:scale(.98)}
+.welcome-card{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.welcome-card .row{margin-top:10px}
+.welcome-card .g-quote{margin:12px 0}
+.welcome-card{--c:var(--accent)}

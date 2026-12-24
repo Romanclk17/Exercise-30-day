@@ -17,7 +17,7 @@ const PLAN = {
     1: {
       type: 'fuerza', name: 'Fuerza A · cuerpo completo', mins: 30, checklist: true,
       work: ['Sentadilla a silla', 'Flexiones inclinadas', 'Remo con mancuerna', 'Puente de glúteos', 'Plancha'],
-      series: '2–3 vueltas · 8–12 repeticiones (plancha 15–30 s)', pausa: 'Pausa 45–75 s · RPE 5–7'
+      series: '2–3 vueltas · 8–12 repeticiones (plancha 15–30 s)', pausa: 'Pausa 20–60 s · RPE 5–7'
     },
     2: {
       type: 'bici', name: 'Ciclismo suave o moderado', mins: 30,
@@ -27,7 +27,7 @@ const PLAN = {
     3: {
       type: 'fuerza', name: 'Fuerza B · cuerpo completo', mins: 30, checklist: true,
       work: ['Peso muerto rumano liviano', 'Press de hombros liviano', 'Remo', 'Zancada asistida', 'Bird-dog'],
-      series: '2 vueltas · 8–10 por lado cuando corresponda', pausa: 'Pausa 60–90 s · técnica primero'
+      series: '2 vueltas · 8–10 por lado cuando corresponda', pausa: 'Pausa 30–60 s · técnica primero'
     },
     4: {
       type: 'rec', name: 'Recuperación activa', mins: 30,
@@ -37,7 +37,7 @@ const PLAN = {
     5: {
       type: 'fuerza', name: 'Fuerza C · cuerpo completo', mins: 30, checklist: true,
       work: ['Sentadilla sin carga', 'Press de pecho en el suelo', 'Remo', 'Elevación de cadera', 'Dead bug'],
-      series: '2–3 vueltas · 8–12 repeticiones', pausa: 'Pausa 45–75 s · RPE 5–7'
+      series: '2–3 vueltas · 8–12 repeticiones', pausa: 'Pausa 20–60 s · RPE 5–7'
     },
     6: {
       type: 'opc', name: 'Recreativo opcional', mins: null,
@@ -407,57 +407,64 @@ Object.assign(PLAN.fichas, {
   }
 });
 
-/* Frases para las pausas del modo guiado. Todas cuidan el cuerpo: motivan sin empujar a aguantar dolor. */
+/* Frases para las pausas del modo guiado, con un tono más reflexivo.
+   Son originales y nunca empujan a aguantar dolor: la fuerza que se propone es la de la constancia y la atención. */
 PLAN.frases = {
   general: [
-    'Cada repetición bien hecha cuenta.',
-    'Lo difícil es empezar, y eso ya lo hiciste.',
-    'Tu cuerpo hoy te lo va a agradecer mañana.',
-    'No hace falta ir rápido, hace falta seguir.',
-    'Respirá hondo: estás haciendo algo bueno por vos.',
-    'Un ejercicio menos para terminar.',
-    'Constancia antes que intensidad.',
-    'Lo que hacés hoy suma, aunque no se note todavía.',
-    'Hoy elegiste moverte. Eso ya es ganar.',
-    'Técnica primero, el resto viene solo.',
-    'Estás más cerca del final que del principio.',
-    'Un paso a la vez, así se llega.',
-    'Tomá aire, soltá los hombros y seguí.',
-    'Lo estás haciendo bien. Seguí a tu ritmo.',
-    'La mejor sesión es la que terminás.',
-    'Hoy le ganás a la excusa.'
+    'El cuerpo cumple lo que el espíritu se atreve a prometer.',
+    'La disciplina es una forma silenciosa de quererte.',
+    'Lo que repetís te construye. Elegí con cuidado qué repetir.',
+    'Nadie te mira ahora, y por eso este esfuerzo es completamente tuyo.',
+    'El cansancio pasa. Lo que elegís ser, queda.',
+    'Cada pausa es un respiro; cada repetición, una decisión.',
+    'La fuerza verdadera no grita: se sostiene.',
+    'No entrenás para ganarle a nadie, sino para volverte más vos.',
+    'Detrás de cada hábito hay alguien que un día decidió no seguir esperando.',
+    'El atleta no es quien nunca duda, sino quien se levanta igual.',
+    'Entrená como quien cuida un jardín: sin apuro y sin abandono.',
+    'Un cuerpo en movimiento ordena también la mente.',
+    'La victoria de hoy es pequeña, y por eso es verdadera.',
+    'Estar presente en este instante ya es la mitad del entrenamiento.',
+    'Lo que hoy cuesta, mañana te sostiene.',
+    'Hacerlo con calma también es ser fuerte.',
+    'Tu respiración es el hilo que te une a este momento. No lo sueltes.',
+    'Cada vez que volvés, te elegís de nuevo.',
+    'El camino se recorre con presencia, no con prisa.',
+    'No hace falta sentirte listo: alcanza con empezar el próximo movimiento.'
   ],
   mitad: [
-    '¡Ya pasaste la mitad! Lo más difícil quedó atrás.',
-    'Mitad del camino: seguí así.',
-    'Más de la mitad hecha. Vas muy bien.',
-    'Ya estás en la segunda mitad: a sostener el ritmo.',
-    'Buen avance, ya queda menos de lo que hiciste.'
+    'Estás en el medio del camino: ni la ilusión del comienzo ni el alivio del final. Acá se forja el carácter.',
+    'La mitad ya es tuya. Lo que sigue es solo fidelidad a lo que empezaste.',
+    'Mirá cuánto hiciste sin darte cuenta. Así se hacen las grandes cosas.',
+    'En la mitad es donde casi todos se detienen. Vos seguís.',
+    'Lo difícil no es llegar al final, es sostenerse en el medio. Y ahí estás.'
   ],
   ultima: [
-    '¡Último ejercicio! Dalo todo con buena técnica.',
-    'Última parada: después, a disfrutar el logro.',
-    'Falta uno solo. Ya casi estás.',
-    'Cerrá fuerte, con calma y con control.',
-    'Último esfuerzo: lo tenés.'
+    'Lo último que das es lo que más te define. Cerralo con calma y con todo el corazón.',
+    'Un ejercicio más y esta promesa queda cumplida.',
+    'El final de un esfuerzo es el comienzo de lo que te vas a volver.',
+    'Que lo último sea tan cuidado como lo primero.',
+    'Falta uno solo. Dedicáselo a quien sos y a quien querés ser.'
   ],
   inicio: [
-    'Vamos con calma, con buena técnica y a tu ritmo.',
-    'Empezar es lo más difícil. Vamos.',
-    'Hoy sumás un día más a tu rutina.',
-    'Respirá, acomodate y arrancamos.'
+    'Cada sesión es un pacto contigo mismo. Hoy lo volvés a firmar.',
+    'Empezar es la parte más valiente. Ya diste ese paso.',
+    'No se trata de hacer mucho: se trata de hacerlo con el alma presente.',
+    'Respirá, acomodate y que el movimiento te encuentre despierto.',
+    'El cuerpo recuerda lo que el espíritu insiste.'
   ],
   final: [
-    '¡Lo lograste! Tomate un momento para respirar y hidratarte.',
-    'Sesión completa. Tu yo de mañana te lo agradece.',
-    'Un día más sumado. ¡Buen trabajo!',
-    'Terminaste lo que empezaste. Eso es constancia.'
+    'Hoy cumpliste tu palabra contigo mismo. Eso vale más que cualquier marca.',
+    'Lo hecho ya nadie te lo quita. Descansá con la frente en alto.',
+    'Un día más sumado a la persona en que te estás convirtiendo.',
+    'Terminaste lo que empezaste: eso es carácter, y se entrena igual que un músculo.',
+    'Tomate un momento, respirá y agradecele a tu cuerpo.'
   ],
   hold: [
-    'Respirá, no aguantes el aire.',
-    'Apretá el abdomen y mantené el cuerpo en línea.',
-    'Falta poco. Seguí respirando.',
-    'Quietud y control. Vos podés.',
-    'Si perdés la postura, frená: la calidad primero.'
+    'Quedate. La quietud también es movimiento del espíritu.',
+    'Respirá: el aire es la fuerza que no se ve.',
+    'Resistir con calma es más difícil que resistir con rabia, y es más fuerte.',
+    'Este segundo es el único que existe. Habitalo.',
+    'Aguantá con atención, no con tensión. Si la postura se rompe, frená: la calidad es parte de la fuerza.'
   ]
 };

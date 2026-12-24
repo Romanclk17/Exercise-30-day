@@ -26,8 +26,8 @@
     };
   }
 
-  function P(hip, tor, arms, legs, ft, hd) {
-    return { hip: hip, tor: tor, arms: arms, legs: legs, ft: ft || [0, 0], hd: hd || 0 };
+  function P(hip, tor, arms, legs, ft, hd, cv) {
+    return { hip: hip, tor: tor, arms: arms, legs: legs, ft: ft || [0, 0], hd: hd || 0, cv: cv || 0 };
   }
   function mix(A, B, t) {
     return {
@@ -35,7 +35,7 @@
       arms: [lp(A.arms[0], B.arms[0], t), lp(A.arms[1], B.arms[1], t)],
       legs: [lp(A.legs[0], B.legs[0], t), lp(A.legs[1], B.legs[1], t)],
       ft: [lerp(A.ft[0], B.ft[0], t), lerp(A.ft[1], B.ft[1], t)],
-      hd: lerp(A.hd, B.hd, t)
+      hd: lerp(A.hd, B.hd, t), cv: lerp(A.cv, B.cv, t)
     };
   }
   /* Cuerpo recto apoyado en los pies (planchas y flexiones): devuelve cadera y ángulo del torso. */
@@ -152,6 +152,43 @@
     hold: [900, 900], move: 1200
   };
 
+  SPECS['Plancha lateral'] = {
+    props: [], note: 'Vista de perfil: la cadera sube hasta alinear el cuerpo.',
+    A: P([76, 108], -10, [[113, 115], [111, 115]], [[22, 109], [20, 109]], [75, 75], 12),
+    B: P([77.4, 101.1], -8.1, [[113, 115], [111, 115]], [[22, 109], [20, 109]], [75, 75], 12),
+    hold: [900, 900], move: 1200
+  };
+  SPECS['Elevación de talones'] = {
+    props: ['M140 -16V118'],
+    A: P([100, 58], -90, [[136, 30], [134, 32]], [[100, 114], [96, 114]], [0, 0]),
+    B: P([100, 51], -90, [[136, 30], [134, 32]], [[101, 108], [97, 108]], [50, 50]),
+    hold: [500, 700], move: 1100
+  };
+  SPECS['Curl de bíceps liviano'] = {
+    props: [], db: 'both',
+    A: P([100, 58], -90, [[103, 58], [101, 58]], [[100, 114], [96, 114]]),
+    B: P([100, 58], -90, [[112, 28], [110, 28]], [[100, 114], [96, 114]]),
+    hold: [500, 500], move: 1300
+  };
+  SPECS['Elevación lateral liviana'] = {
+    props: [], db: 'both', note: 'Vista de perfil: los brazos suben hacia los costados.',
+    A: P([100, 58], -90, [[103, 58], [101, 58]], [[100, 114], [96, 114]]),
+    B: P([100, 58], -90, [[136, 26], [134, 28]], [[100, 114], [96, 114]]),
+    hold: [500, 600], move: 1400
+  };
+  SPECS['Gato-camello'] = {
+    props: [],
+    A: P([84, 84], -10, [[122, 116], [118, 116]], [[56, 112], [58, 112]], [0, 0], 40, 14),
+    B: P([84, 84], -10, [[122, 116], [118, 116]], [[56, 112], [58, 112]], [0, 0], -25, -12),
+    hold: [700, 700], move: 1800
+  };
+  SPECS['Estiramiento de cadera'] = {
+    props: [],
+    A: P([108, 84], -90, [[112, 70], [110, 70]], [[138, 114], [72, 113]], [0, 90]),
+    B: P([122, 88], -90, [[126, 74], [124, 74]], [[138, 114], [72, 113]], [0, 90]),
+    hold: [900, 1200], move: 1600
+  };
+
   function el(name, attrs, parent) {
     var n = document.createElementNS(NS, name);
     Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
@@ -167,7 +204,7 @@
     var parts = {
       farA: el('polyline', { 'class': 'an-limb an-far', fill: 'none' }, svg),
       farL: el('polyline', { 'class': 'an-limb an-far', fill: 'none' }, svg),
-      tor: el('line', { 'class': 'an-torso' }, svg),
+      tor: el('path', { 'class': 'an-torso', fill: 'none' }, svg),
       nearL: el('polyline', { 'class': 'an-limb', fill: 'none' }, svg),
       nearA: el('polyline', { 'class': 'an-limb', fill: 'none' }, svg),
       head: el('circle', { r: L.hr, 'class': 'an-head' }, svg),
@@ -185,8 +222,8 @@
     var hd = rad(pose.tor + pose.hd);
     var head = [neck[0] + L.neck * Math.cos(hd), neck[1] + L.neck * Math.sin(hd)];
     var p = f.p;
-    p.tor.setAttribute('x1', hip[0].toFixed(1)); p.tor.setAttribute('y1', hip[1].toFixed(1));
-    p.tor.setAttribute('x2', neck[0].toFixed(1)); p.tor.setAttribute('y2', neck[1].toFixed(1));
+    var cx = (hip[0] + neck[0]) / 2 + Math.sin(th) * pose.cv, cy = (hip[1] + neck[1]) / 2 - Math.cos(th) * pose.cv;
+    p.tor.setAttribute('d', 'M' + pt(hip) + ' Q' + pt([cx, cy]) + ' ' + pt(neck));
     p.head.setAttribute('cx', head[0].toFixed(1)); p.head.setAttribute('cy', head[1].toFixed(1));
     [0, 1].forEach(function (k) {
       var a = ik(neck, pose.arms[k], L.ua, L.fa, ab[k]);
@@ -197,6 +234,12 @@
       var fa = rad(pose.ft[k]), toe = [l.e[0] + L.ft * Math.cos(fa), l.e[1] + L.ft * Math.sin(fa)];
       (k ? p.farL : p.nearL).setAttribute('points', pt(hip) + ' ' + pt(l.j) + ' ' + pt(l.e) + ' ' + pt(toe));
     });
+  }
+
+  function addNote(host, spec) {
+    if (!spec.note) return;
+    var n = document.createElement('p'); n.className = 'an-note'; n.textContent = spec.note;
+    host.appendChild(n);
   }
 
   function mount(host, name, opts) {
@@ -214,10 +257,12 @@
         draw(f, x[1]);
         var c = document.createElement('span'); c.textContent = x[0]; w.appendChild(c);
       });
+      addNote(host, spec);
       return;
     }
     host.classList.remove('static');
     var f = build(host, spec);
+    addNote(host, spec);
     draw(f, spec.A);
     var h = spec.hold || [600, 600], mv = spec.move || 1400, cyc = h[0] + mv + h[1] + mv, t0 = null;
     function frame(ts) {
