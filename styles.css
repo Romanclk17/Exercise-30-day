@@ -432,3 +432,44 @@ details.more[open] summary::after{content:'–'}
 .bm-sum div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
 .bm-sum small{display:block;color:var(--muted);font-size:.78rem}
 .bm-sum b{font-size:1.1rem;font-variant-numeric:tabular-nums}
+
+/* ---------- v5: logros, sueño y mover días ---------- */
+.moved{margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--blue-soft);color:var(--blue-t);font-size:.9rem;font-weight:600}
+.mv-list{display:grid;gap:8px;margin:12px 0}
+.mv-item{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mv-item b{text-transform:capitalize}
+.mv-item span{color:var(--muted);font-size:.85rem;text-align:right}
+.mv-item.rest{border-color:var(--teal);background:var(--teal-soft)}
+.sl{justify-content:center;gap:18px;margin:6px 0}
+.sl-v{text-align:center;min-width:90px}
+.sl-v b{display:block;font-size:2rem;font-variant-numeric:tabular-nums}
+.sl-v span{color:var(--muted);font-size:.8rem}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.face{min-height:60px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .15s}
+.face span{font-size:1.5rem;line-height:1}
+.face small{color:var(--muted);font-size:.72rem}
+.face.on{border-color:var(--accent);background:var(--teal-soft);transform:scale(1.06)}
+.sl-chart{width:100%;height:auto;display:block;margin-top:10px}
+.sl-bar{fill:var(--slate)}
+.sl-bar.ok{fill:var(--teal)}
+.nrg-line{fill:none;stroke:var(--coral);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.nrg-dot{fill:var(--coral);stroke:var(--surface);stroke-width:2}
+.legend2 .sw{display:inline-block;vertical-align:middle;margin-left:4px}
+.legend2 .sw.bar{width:10px;height:10px;border-radius:2px;background:var(--teal)}
+.legend2 .sw.line{width:14px;height:3px;border-radius:2px;background:var(--coral)}
+.ach-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.ach{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:.75rem;font-weight:650;text-align:center;cursor:pointer;min-height:92px}
+.ach i{font-style:normal;font-size:1.7rem;line-height:1;filter:grayscale(1);opacity:.6}
+.ach.on{color:var(--ink);background:var(--sun-soft);border-color:var(--sun)}
+.ach.on i{filter:none;opacity:1}
+.ach.sel{outline:2px solid var(--accent);outline-offset:1px}
+.ach-det{padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.ach-det p{margin:4px 0}
+.ach-det small{color:var(--muted)}
+.ach-pop{position:relative;overflow:hidden;text-align:center}
+.ach-burst{font-size:3.4rem;line-height:1.1;animation:pop .6s cubic-bezier(.34,1.56,.64,1) both}
+.ach-line{margin:8px 0}
+.ach-line span{display:block;color:var(--muted);font-size:.9rem}
+.ach-pop .row{justify-content:center}
+.g-ach{text-align:center}
+.legend2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}

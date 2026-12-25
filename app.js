@@ -25,7 +25,7 @@
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
-  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true }, body: { on: false, h: null, list: [] } };
+  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true }, body: { on: false, h: null, list: [] }, over: {}, ach: {}, rec: { hold: {} } };
   var ui = { tab: 'hoy', day: 1, week: 1, mdow: new Date().getDay(), armed: false, deferred: null, pop: null, celebrate: false };
   var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
 
@@ -55,6 +55,28 @@
     return b;
   }
 
+  var DKEY = /^\d{4}-\d{2}-\d{2}$/;
+  function normOver(o) {
+    var r = {};
+    if (!o || typeof o !== 'object') return r;
+    Object.keys(o).forEach(function (k) {
+      var v = o[k];
+      if (DKEY.test(k) && v && v.r >= 0 && v.r <= 6 && DKEY.test(v.w || '')) r[k] = { r: Math.floor(v.r), w: v.w };
+    });
+    Object.keys(r).forEach(function (k) { if (!r[r[k].w] || r[r[k].w].w !== k) delete r[k]; });
+    return r;
+  }
+  function normAch(o) {
+    var r = {};
+    if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (DKEY.test(o[k] || '')) r[k] = o[k]; });
+    return r;
+  }
+  function normRec(o) {
+    var h = {};
+    if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (+o.hold[k] > 0 && +o.hold[k] < 600) h[k] = +o.hold[k]; });
+    return { hold: h };
+  }
+
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* sin almacenamiento */ } }
 
   function load() {
@@ -70,6 +92,7 @@
           if (typeof o.seenWeek === 'number') db.seenWeek = o.seenWeek;
           db.settings = normSettings(o.settings);
           db.body = normBody(o.body);
+          db.over = normOver(o.over); db.ach = normAch(o.ach); db.rec = normRec(o.rec);
         }
         return;
       }
@@ -107,6 +130,10 @@
   var OPT = [['yes', 'Sí'], ['part', 'Parcial'], ['no', 'No']];
   var LBL = { yes: 'Sí', part: 'Parcial', no: 'No' };
 
+  function dowFor(i) { var o = db.over[key(dayDate(i))]; return o ? o.r : dayDate(i).getDay(); }
+  function routineFor(i) { return PLAN.rutina[dowFor(i)]; }
+  function idxOfKey(k) { for (var n = 1; n <= TOTAL; n++) if (key(dayDate(n)) === k) return n; return 0; }
+
   function getE(i) { return db.days[key(dayDate(i))] || null; }
   function isLogged(e) { return !!e && (!!e.move || HAB.some(function (h) { return !!e[h[0]]; })); }
 
@@ -125,9 +152,10 @@
     var k = key(dayDate(i)), e = db.days[k] || {};
     fn(e);
     var empty = !e.move && !HAB.some(function (h) { return !!e[h[0]]; }) &&
-      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length);
+      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length) && e.sleep == null && !e.nrg;
     if (empty) delete db.days[k]; else db.days[k] = e;
     save();
+    achCheck();
   }
 
   function stats() {
@@ -138,7 +166,7 @@
       logged++;
       var a = adh(e);
       if (a != null) { sum += a; n++; }
-      var r = PLAN.rutina[dayDate(i).getDay()];
+      var r = routineFor(i);
       if (r.type !== 'descanso' && (e.move === 'yes' || e.move === 'part')) sess++;
     }
     var streak = 0, s = Math.min(Math.max(todayIdx(), 0), TOTAL);
@@ -169,13 +197,15 @@
 
   /* ---------- Vista: Hoy ---------- */
   function vHoy() {
-    var i = ui.day, date = dayDate(i), dow = date.getDay(), r = PLAN.rutina[dow];
+    var i = ui.day, date = dayDate(i), dow = date.getDay(), r = routineFor(i);
     var e = getE(i) || {}, a = adh(e), t = todayIdx();
     var st;
     if (i === t) st = 'Hoy';
     else if (i < t) st = 'Hace ' + plural(t - i, 'día', 'días');
     else st = 'Dentro de ' + plural(i - t, 'día', 'días');
     if (t > TOTAL && i === TOTAL) st += ' · ¡Completaste el plan!';
+    var sk = i === t ? stats().streak : 0;
+    if (sk >= 2) st += ' · 🔥 racha de ' + plural(sk, 'día', 'días');
     var goToday = t >= 1 && t <= TOTAL && i !== t ? ' · <button type="button" class="link" data-a="today">Ir a hoy</button>' : '';
 
     var bar = '';
@@ -223,12 +253,15 @@
         work +
         (pills ? '<div class="pills">' + pills + '</div>' : '') +
         (r.type !== 'descanso' ? '<div class="row"><button type="button" class="btn primary go" data-a="gopen">Empezar sesión guiada</button></div>' : '') +
+        vMoveRow(i) +
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
       vOpt(r, e) +
 
       vTimer(r, e) +
+
+      vSleep(e) +
 
       '<section class="card"><h2>Hábitos del día</h2>' +
         '<p class="sub">Marcá cómo estuvo cada uno. El círculo de arriba se calcula solo.</p>' +
@@ -245,6 +278,224 @@
         '<textarea id="notes" placeholder="Escribí lo que quieras recordar">' + esc(e.notes || '') + '</textarea></div></section>' +
 
       '<p class="foot">Si estás cansado, con dolor o no te sentís bien, cambiá la sesión por descanso. ' + esc(PLAN.alarma) + '</p>';
+  }
+
+  /* ---------- Mover una sesión a otro día ---------- */
+  function dl(n) { var d = dayDate(n); return PLAN.dias[d.getDay()].toLowerCase() + ' ' + fShort(d); }
+
+  function vMoveRow(i) {
+    var A = key(dayDate(i)), o = db.over[A];
+    if (o) {
+      var pj = idxOfKey(o.w), can = pj && !getE(i) && !getE(pj);
+      return '<p class="moved">Este día se intercambió con el ' + fShort(parse(o.w)) + '.' +
+        (can ? ' <button type="button" class="link" data-a="mvreset">Volver al plan original</button>' : '') + '</p>';
+    }
+    if (getE(i)) return '';
+    return '<div class="row"><button type="button" class="btn" data-a="mvopen">Mover a otro día</button></div>';
+  }
+
+  function openMove() {
+    var src = ui.day, rs = routineFor(src), t = todayIdx(), sheet = $('#sheet'), n, body;
+    if (ui.mv) {
+      var tg = ui.mv, rt = routineFor(tg);
+      var msg = 'El ' + dl(tg) + ' pasará a ser «' + rs.name + '» y el ' + dl(src) + ' quedará como «' + rt.name + '».';
+      if (rt.type === 'descanso') msg += ' Así ese día queda como descanso.';
+      else if (src < t) msg += ' Ese día ya pasó, así que «' + rt.name + '» no se haría.';
+      body = '<p>' + esc(msg) + '</p><div class="row"><button type="button" class="btn primary go" data-a="mvgo">Confirmar cambio</button><button type="button" class="btn" data-a="mvback">Elegir otro día</button></div>';
+    } else {
+      var items = [];
+      for (n = Math.max(1, t); n <= TOTAL && items.length < 14; n++) {
+        if (n === src || getE(n) || db.over[key(dayDate(n))]) continue;
+        var r = routineFor(n);
+        items.push('<button type="button" class="mv-item' + (r.type === 'descanso' ? ' rest' : '') + '" data-a="mvpick" data-n="' + n + '"><b>' + esc(dl(n)) + '</b><span>' + esc(r.name) + '</span></button>');
+      }
+      body = '<p class="sub">Elegí con qué día querés intercambiar «' + esc(rs.name) + '». Los días de descanso son la opción más simple: ese día queda con la sesión y el actual pasa a descanso.</p>' +
+        (items.length ? '<div class="mv-list">' + items.join('') + '</div>' : '<p>No hay días libres para intercambiar.</p>');
+    }
+    sheet.setAttribute('aria-label', 'Mover sesión a otro día');
+    sheet.innerHTML = '<div class="sheet-bg" data-a="close"></div><div class="sheet-card t-' + rs.type + '">' +
+      '<div class="sheet-head"><div><span class="chip">' + esc(dl(src)) + '</span><h2>Mover a otro día</h2></div>' +
+      '<button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' + body + '</div>';
+    if (sheet.hidden) { ui.lastFocus = document.activeElement; sheet.hidden = false; document.body.classList.add('lock'); }
+  }
+
+  function moveGo() {
+    var src = ui.day, tg = ui.mv;
+    if (!tg || getE(src) || getE(tg)) return;
+    var A = key(dayDate(src)), B = key(dayDate(tg)), ra = dowFor(src), rb = dowFor(tg);
+    db.over[A] = { r: rb, w: B };
+    db.over[B] = { r: ra, w: A };
+    ui.mv = null;
+    save(); closeFicha(); render(true);
+    toast('Listo, intercambiaste los días.');
+  }
+  function moveReset() {
+    var A = key(dayDate(ui.day)), o = db.over[A];
+    if (!o) return;
+    var pj = idxOfKey(o.w);
+    if (getE(ui.day) || (pj && getE(pj))) { toast('No se puede volver atrás porque ya hay registro.'); return; }
+    delete db.over[A];
+    if (db.over[o.w] && db.over[o.w].w === A) delete db.over[o.w];
+    save(); render(true);
+    toast('Volvió al plan original.');
+  }
+
+  /* ---------- Sueño y energía ---------- */
+  var FACES = ['😴', '🙁', '😐', '🙂', '😄'], FNAME = ['Muy baja', 'Baja', 'Normal', 'Buena', 'Muy buena'];
+
+  function vSleep(e) {
+    var sl = e.sleep, n = e.nrg;
+    var faces = FACES.map(function (f, k) {
+      var v = k + 1;
+      return '<button type="button" class="face' + (n === v ? ' on' : '') + '" data-a="nrg" data-v="' + v + '" aria-pressed="' + (n === v) + '" aria-label="Energía ' + v + ' de 5: ' + FNAME[k].toLowerCase() + '"><span>' + f + '</span><small>' + v + '</small></button>';
+    }).join('');
+    return '<section class="card"><h2>Sueño y energía</h2>' +
+      '<p class="sub">Un registro rápido para ver después cómo se relacionan con tus sesiones.</p>' +
+      '<h3>¿Cuántas horas dormiste anoche?</h3>' +
+      '<div class="bm-in sl"><button type="button" class="bm-st" data-a="sleep" data-d="-1" aria-label="Una media hora menos">−</button>' +
+      '<div class="sl-v"><b>' + (sl == null ? '—' : f1(sl)) + '</b><span>horas</span></div>' +
+      '<button type="button" class="bm-st" data-a="sleep" data-d="1" aria-label="Una media hora más">+</button></div>' +
+      (sl != null ? '<div class="row" style="justify-content:center"><button type="button" class="link" data-a="sleepclr">Quitar el dato</button></div>' : '') +
+      '<h3>¿Con cuánta energía te sentís?</h3><div class="faces" role="group" aria-label="Energía de 1 a 5">' + faces + '</div>' +
+      (n ? '<p class="sub" style="text-align:center">Energía: ' + FNAME[n - 1].toLowerCase() + '</p>' : '') + '</section>';
+  }
+
+  function avgOf(a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; }
+
+  function sleepInsights() {
+    var A = [], B = [], T = [], N = [], i;
+    for (i = 1; i <= TOTAL; i++) {
+      var e = getE(i);
+      if (!e) continue;
+      var r = routineFor(i);
+      if (e.sleep != null && e.nrg) (e.sleep >= 7 ? A : B).push(e.nrg);
+      if (e.sleep != null && r.type !== 'descanso') ((e.move === 'yes' || e.move === 'part') ? T : N).push(e.sleep);
+    }
+    var out = [];
+    if (A.length >= 3 && B.length >= 3) out.push('Los días que dormiste 7 horas o más, tu energía promedio fue de ' + f1(avgOf(A)) + ' sobre 5; cuando dormiste menos, de ' + f1(avgOf(B)) + '.');
+    if (T.length >= 3 && N.length >= 3) out.push('Los días que completaste la sesión dormiste ' + f1(avgOf(T)) + ' horas en promedio; los días que no, ' + f1(avgOf(N)) + '.');
+    return out;
+  }
+
+  function vSleepStats() {
+    var any = 0, i;
+    for (i = 1; i <= TOTAL; i++) { var e0 = getE(i); if (e0 && (e0.sleep != null || e0.nrg)) any++; }
+    if (!any) {
+      return '<section class="card"><h2>Sueño y energía</h2><p class="sub">Registrá cuántas horas dormiste y cómo te sentís desde la pestaña Hoy. Acá vas a ver tu evolución y cómo se relacionan con tus sesiones.</p></section>';
+    }
+    var t = todayIdx(), end = t < 1 ? Math.min(TOTAL, 14) : Math.min(t, TOTAL), start = Math.max(1, end - 13), n = end - start + 1;
+    var W = 340, H = 170, L = 30, R = 8, T = 12, B = 30, slot = (W - L - R) / n, bw = Math.min(18, slot * 0.6);
+    function Y(h) { return T + (1 - Math.min(10, h) / 10) * (H - T - B); }
+    function YE(v) { return T + (1 - (v - 1) / 4) * (H - T - B); }
+    var out = '<rect class="bm-band" x="' + L + '" y="' + Y(9).toFixed(1) + '" width="' + (W - L - R) + '" height="' + (Y(7) - Y(9)).toFixed(1) + '" rx="6"/>';
+    [0, 5, 10].forEach(function (v) {
+      out += '<line class="gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="gt" x="' + (L - 5) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end">' + v + '</text>';
+    });
+    var pts = [], sv = [], ev = [];
+    for (i = start; i <= end; i++) {
+      var e = getE(i) || {}, cx = L + slot * (i - start) + slot / 2;
+      if (e.sleep != null) {
+        sv.push(e.sleep);
+        out += '<rect class="sl-bar' + (e.sleep >= 7 && e.sleep <= 9 ? ' ok' : '') + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + Y(e.sleep).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (H - B - Y(e.sleep)).toFixed(1) + '" rx="3"><title>Día ' + i + ': ' + f1(e.sleep) + ' h</title></rect>';
+      }
+      if (e.nrg) { ev.push(e.nrg); pts.push([cx, YE(e.nrg), i]); }
+      if (n <= 14) out += '<text class="gt" x="' + cx.toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle">' + PLAN.diasCorto[dayDate(i).getDay()].charAt(0) + '</text>';
+    }
+    if (pts.length > 1) out += '<polyline class="nrg-line" points="' + pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '"/>';
+    pts.forEach(function (q) { out += '<circle class="nrg-dot" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="4"/>'; });
+    var asl = sv.length ? avgOf(sv) : null, aen = ev.length ? avgOf(ev) : null;
+    var ins = sleepInsights();
+    var tip = asl == null ? '' : asl < 7
+      ? 'Tu promedio de sueño está por debajo de 7 horas. Para la mayoría de los adultos se recomiendan entre 7 y 9; si te cuesta dormir, consultalo con tu médico.'
+      : 'Tu promedio de sueño está dentro de lo recomendado para adultos (7 a 9 horas).';
+    return '<section class="card"><h2>Sueño y energía</h2>' +
+      '<div class="wk-tiles"><div><b>' + (asl == null ? '—' : f1(asl) + ' h') + '</b><small>sueño promedio</small></div><div><b>' + (aen == null ? '—' : f1(aen) + '/5') + '</b><small>energía promedio</small></div><div><b>' + any + '</b><small>días registrados</small></div></div>' +
+      '<svg class="sl-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Horas de sueño y energía de los últimos días">' + out + '</svg>' +
+      '<p class="legend2"><span class="dotk band"></span> 7 a 9 h &nbsp; <span class="sw bar"></span> Horas de sueño &nbsp; <span class="sw line"></span> Energía (1 a 5)</p>' +
+      (tip ? '<p>' + esc(tip) + '</p>' : '') +
+      (ins.length ? '<ul class="bm-notes">' + ins.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p class="sub">Con unos días más de registro (al menos 3 de cada tipo) vas a ver cómo se relacionan tu sueño, tu energía y tus sesiones.</p>') +
+      '<p class="foot">Son relaciones que aparecen en tus propios registros: no prueban que una cosa cause la otra.</p></section>';
+  }
+
+  /* ---------- Rachas y logros ---------- */
+  var ACH = [
+    { id: 'first', n: 'Primer paso', e: '🌱', d: 'Completá tu primera sesión.', t: 1, v: function (c) { return c.sess; } },
+    { id: 's3', n: 'Racha de 3', e: '🔥', d: 'Registrá tu día 3 días seguidos.', t: 3, v: function (c) { return c.maxStreak; } },
+    { id: 's7', n: 'Una semana en pie', e: '⚡', d: 'Registrá tu día 7 días seguidos.', t: 7, v: function (c) { return c.maxStreak; } },
+    { id: 's14', n: 'Hábito en marcha', e: '🚀', d: 'Registrá tu día 14 días seguidos.', t: 14, v: function (c) { return c.maxStreak; } },
+    { id: 'w1', n: 'Semana completa', e: '🏅', d: 'Cumplí todas las sesiones de una semana del plan.', t: 1, v: function (c) { return c.weeks; } },
+    { id: 'ses10', n: '10 sesiones', e: '💪', d: 'Completá 10 sesiones.', t: 10, v: function (c) { return c.sess; } },
+    { id: 'ses20', n: '20 sesiones', e: '🏆', d: 'Completá 20 sesiones.', t: 20, v: function (c) { return c.sess; } },
+    { id: 'p30', n: 'Plancha de 30 s', e: '🛡️', d: 'Completá una plancha de 30 segundos con el temporizador.', t: 30, v: function (c) { return c.plank; } },
+    { id: 'p45', n: 'Plancha de 45 s', e: '🧱', d: 'Completá una plancha de 45 segundos con el temporizador.', t: 45, v: function (c) { return c.plank; } },
+    { id: 'bici5', n: 'Rodando', e: '🚴', d: 'Completá 5 sesiones de ciclismo.', t: 5, v: function (c) { return c.bici; } },
+    { id: 'full', n: 'Día redondo', e: '⭐', d: 'Un día con la sesión y los 4 hábitos en «Sí».', t: 1, v: function (c) { return c.full; } },
+    { id: 'opt3', n: 'Un extra', e: '🎯', d: 'Completá 3 ejercicios opcionales.', t: 3, v: function (c) { return c.opt; } },
+    { id: 'sleep5', n: 'Noches reparadoras', e: '🌙', d: 'Registrá 7 horas de sueño o más en 5 días.', t: 5, v: function (c) { return c.sleep7; } },
+    { id: 'all', n: 'Los 30 días', e: '🎉', d: 'Registrá los 30 días del plan.', t: 30, v: function (c) { return c.logged; } }
+  ];
+  function achById(id) { for (var k = 0; k < ACH.length; k++) if (ACH[k].id === id) return ACH[k]; return null; }
+
+  function achCtx() {
+    var c = { sess: 0, maxStreak: 0, weeks: 0, bici: 0, full: 0, opt: 0, sleep7: 0, logged: 0, plank: +((db.rec.hold || {}).Plancha || 0) }, run = 0, i, w;
+    for (i = 1; i <= TOTAL; i++) {
+      var e = getE(i), r = routineFor(i);
+      if (isLogged(e)) { c.logged++; run++; if (run > c.maxStreak) c.maxStreak = run; } else run = 0;
+      if (!e) continue;
+      if (r.type !== 'descanso' && (e.move === 'yes' || e.move === 'part')) { c.sess++; if (r.type === 'bici') c.bici++; }
+      if (r.type !== 'descanso' && e.move === 'yes' && HAB.every(function (h) { return e[h[0]] === 'yes'; })) c.full++;
+      if (e.optx) c.opt += Object.keys(e.optx).length;
+      if (e.sleep >= 7) c.sleep7++;
+    }
+    for (w = 1; w <= WEEKS; w++) {
+      var rg = weekRange(w), pl = 0, dn = 0;
+      for (i = rg[0]; i <= rg[1]; i++) {
+        if (routineFor(i).type === 'descanso') continue;
+        pl++;
+        var e2 = getE(i);
+        if (e2 && e2.move === 'yes') dn++;
+      }
+      if (pl && dn === pl) c.weeks++;
+    }
+    return c;
+  }
+
+  function achCheck() {
+    var c = achCtx(), today = key(new Date()), got = [];
+    ACH.forEach(function (a) { if (!db.ach[a.id] && a.v(c) >= a.t) { db.ach[a.id] = today; got.push(a.id); } });
+    if (got.length) { ui.achQ = (ui.achQ || []).concat(got); save(); }
+  }
+
+  function achPop() {
+    var q = ui.achQ || [];
+    ui.achQ = [];
+    var w = $('#welcome');
+    w.innerHTML = '<div class="sheet-bg" data-a="achok"></div><div class="sheet-card welcome-card ach-pop"><div class="ach-burst">' + achById(q[0]).e + '</div>' +
+      '<h2>' + (q.length > 1 ? '¡' + q.length + ' logros nuevos!' : '¡Logro desbloqueado!') + '</h2>' +
+      q.map(function (id) { var a = achById(id); return '<p class="ach-line"><b>' + a.e + ' ' + esc(a.n) + '</b><span>' + esc(a.d) + '</span></p>'; }).join('') +
+      '<div class="row"><button type="button" class="btn primary go" data-a="achok">Seguir</button></div></div>';
+    w.hidden = false;
+    document.body.classList.add('lock');
+    var f = $('.btn.primary', w); if (f) f.focus({ preventScroll: true });
+    confetti($('.ach-pop', w));
+  }
+
+  function vLogros() {
+    var c = achCtx(), n = 0, st = stats(), sel = achById(ui.achSel);
+    var cells = ACH.map(function (a) {
+      var on = !!db.ach[a.id];
+      if (on) n++;
+      return '<button type="button" class="ach' + (on ? ' on' : '') + (ui.achSel === a.id ? ' sel' : '') + '" data-a="achsel" data-id="' + a.id + '" aria-pressed="' + (ui.achSel === a.id) + '" aria-label="' + esc(a.n) + (on ? ', desbloqueado' : ', bloqueado') + '"><i>' + (on ? a.e : '🔒') + '</i><span>' + esc(a.n) + '</span></button>';
+    }).join('');
+    var det = '';
+    if (sel) {
+      var on = !!db.ach[sel.id], cur = Math.min(sel.t, sel.v(c));
+      det = '<div class="ach-det"><b>' + sel.e + ' ' + esc(sel.n) + '</b><p>' + esc(sel.d) + '</p><small>' +
+        (on ? 'Lo conseguiste el ' + fShort(parse(db.ach[sel.id])) + '.' : 'Tu progreso: ' + cur + ' de ' + sel.t + '.') + '</small></div>';
+    }
+    return '<section class="card"><h2>Logros <span class="chip">' + n + ' de ' + ACH.length + '</span></h2>' +
+      '<div class="wk-tiles"><div><b>' + st.streak + '</b><small>racha actual</small></div><div><b>' + c.maxStreak + '</b><small>mejor racha</small></div><div><b>' + c.sess + '</b><small>sesiones</small></div></div>' +
+      '<div class="ach-grid">' + cells + '</div>' + (det || '<p class="sub">Tocá un logro para ver qué hace falta.</p>') + '</section>';
   }
 
   /* ---------- Ejercicios opcionales ---------- */
@@ -628,7 +879,7 @@
         '<div class="row"><button type="button" class="btn" data-a="wclose">Ahora no</button></div>';
     } else {
       var t = todayIdx(), inPlan = t >= 1 && t <= TOTAL, msg = MOODMSG[ui.mood];
-      var r = inPlan ? PLAN.rutina[dayDate(t).getDay()] : null, e = inPlan ? getE(t) : null;
+      var r = inPlan ? routineFor(t) : null, e = inPlan ? getE(t) : null;
       var line, btns;
       if (t < 1) {
         line = 'Tu plan empieza el ' + fShort(dayDate(1)) + '. Mientras tanto, podés mirar la rutina.';
@@ -722,7 +973,7 @@
       '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
-      vMedidas() + inst + vSettings() +
+      vLogros() + vSleepStats() + vMedidas() + inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
         '<p class="sub">La app sola no puede avisarte con el celular bloqueado. Por eso genera un archivo para tu calendario, con un evento por día y un aviso a la hora que elijas.</p>' +
         '<div class="field"><label for="rtime">Hora del aviso</label><input type="time" id="rtime" value="' + esc(db.reminder.time) + '"></div>' +
@@ -743,7 +994,10 @@
   /* ---------- Render ---------- */
   var VIEWS = { hoy: vHoy, rutina: vRutina, comidas: vComidas, progreso: vProgreso };
 
-  function afterRender() { if (ui.tab === 'progreso' && db.body.on && ui.bm) { bmShown = null; bmUpdate(); } }
+  function afterRender() {
+    if (ui.tab === 'progreso' && db.body.on && ui.bm) { bmShown = null; bmUpdate(); }
+    if (ui.achQ && ui.achQ.length && !gd && $('#welcome').hidden && $('#sheet').hidden) achPop();
+  }
 
   function render(keepScroll, anim) {
     var y = window.scrollY;
@@ -805,7 +1059,7 @@
     var rows = [['Día', 'Fecha', 'Sesión prevista', 'Movimiento / sesión', 'Comidas variadas', 'Hidratación regular', 'Descanso suficiente', 'Bienestar / energía', 'Adherencia diaria', 'Notas']];
     for (var i = 1; i <= TOTAL; i++) {
       var d = dayDate(i), e = getE(i) || {}, a = adh(e);
-      rows.push([i, key(d), PLAN.rutina[d.getDay()].name, LBL[e.move] || '', LBL[e.food] || '', LBL[e.water] || '', LBL[e.rest] || '', LBL[e.energy] || '',
+      rows.push([i, key(d), routineFor(i).name, LBL[e.move] || '', LBL[e.food] || '', LBL[e.water] || '', LBL[e.rest] || '', LBL[e.energy] || '',
         a == null ? '' : Math.round(a * 100) + '%', e.notes || '']);
     }
     return '\ufeff' + rows.map(function (r) { return r.map(q).join(';'); }).join('\r\n');
@@ -823,7 +1077,8 @@
           reminder: o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '') ? { time: o.reminder.time, rest: !!o.reminder.rest } : { time: '18:00', rest: false },
           seenWeek: +o.seenWeek || 0,
           settings: normSettings(o.settings),
-          body: normBody(o.body)
+          body: normBody(o.body),
+          over: normOver(o.over), ach: normAch(o.ach), rec: normRec(o.rec)
         };
         save();
         ui.day = clampDay(todayIdx());
@@ -934,7 +1189,7 @@
   function syncTimerMode() {
     if (tm.state === 'idle' || tm.state === 'done') {
       tmReset();
-      tm.mode = PLAN.rutina[dayDate(ui.day).getDay()].checklist ? 'rest' : 'free';
+      tm.mode = routineFor(ui.day).checklist ? 'rest' : 'free';
     }
   }
 
@@ -1012,7 +1267,7 @@
     for (var i = 1; i <= TOTAL; i++) {
       var d = dayDate(i);
       if (key(d) < today) continue;
-      var r = PLAN.rutina[d.getDay()];
+      var r = routineFor(i);
       if (r.type === 'descanso' && !rm.rest) continue;
       var s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hm[0], hm[1]);
       var en = new Date(s.getTime() + (r.mins || 30) * 60000);
@@ -1040,7 +1295,7 @@
     var rg = weekRange(w), days = [], planned = 0, done = 0, sum = 0, n = 0, logged = 0, hab = {}, i;
     HAB.forEach(function (h) { hab[h[0]] = { s: 0, n: 0 }; });
     for (i = rg[0]; i <= rg[1]; i++) {
-      var d = dayDate(i), r = PLAN.rutina[d.getDay()], e = getE(i), a = adh(e);
+      var d = dayDate(i), r = routineFor(i), e = getE(i), a = adh(e);
       var sess = r.type !== 'descanso';
       var did = sess && !!e && (e.move === 'yes' || e.move === 'part');
       if (sess) planned++;
@@ -1219,7 +1474,7 @@
   }
 
   function gdOpen() {
-    var r = PLAN.rutina[dayDate(ui.day).getDay()];
+    var r = routineFor(ui.day);
     if (r.type === 'descanso') return;
     gdNew(r, [], false);
     if (ui.mood === 'cansado') gd.rest = 60;
@@ -1228,7 +1483,7 @@
 
   /* Temporizador suelto desde "Hoy": un solo ejercicio (n >= 0) u opcional (por nombre). */
   function gdOpenHold(name, n) {
-    var r = PLAN.rutina[dayDate(ui.day).getDay()], steps = [];
+    var r = routineFor(ui.day), steps = [];
     if (n >= 0) steps.push({ kind: 'ex', n: n, lap: 1 });
     else if (optInfo(name)) optSteps(optInfo(name), steps);
     else return;
@@ -1320,7 +1575,12 @@
     if (gd.run && rem <= 0) {
       if (gd.hp === 'ready') { gdHoldRun(); return; }
       gdAlert();
-      if (gd.hp === 'run') { gdDone(); return; }
+      if (gd.hp === 'run') {
+        var hb = stepBase(gd.steps[gd.i]);
+        if (gd.hsel > ((db.rec.hold || {})[hb] || 0)) { db.rec.hold[hb] = gd.hsel; save(); }
+        gdDone();
+        return;
+      }
       gdGo(gd.i + 1);
       return;
     }
@@ -1400,6 +1660,7 @@
 
   function gdClose() {
     gdClear();
+    if (gd && gd.i >= gd.steps.length) ui.achQ = [];
     wakeLock(false);
     gd = null;
     var g = $('#guide');
@@ -1491,6 +1752,7 @@
         '<h2 class="g-title" style="text-align:center">¡Sesión completa!</h2><p class="sub" style="text-align:center">Ya quedó marcada en tu registro de hoy.</p>' +
         quote(gd.qf) +
         '<div class="wk-tiles"><div><b>' + gd.mins + '</b><small>minutos</small></div>' + t2 + '</div>' +
+        (ui.achQ && ui.achQ.length ? '<p class="g-ach"><b>Logros nuevos:</b> ' + ui.achQ.map(function (id) { var a = achById(id); return '<span class="chip">' + a.e + ' ' + esc(a.n) + '</span>'; }).join(' ') + '</p>' : '') +
         '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="share" data-m="plan">Compartir mi avance</button>' +
         '<button type="button" class="btn" data-a="gclose">Cerrar</button></div></div>';
     } else if (s.kind === 'ex') {
@@ -1682,12 +1944,26 @@
       case 'hcancel': gdHoldCancel(); break;
       case 'hold':
         if (ds.o) gdOpenHold(ds.o, -1);
-        else gdOpenHold(PLAN.rutina[dayDate(ui.day).getDay()].work[+ds.i], +ds.i);
+        else gdOpenHold(routineFor(ui.day).work[+ds.i], +ds.i);
         break;
       case 'optadd': case 'optdel': toggleOpt(ui.day, ds.o); render(true); break;
       case 'optdone':
         edit(ui.day, function (e) { e.optx = e.optx || {}; if (e.optx[ds.o]) delete e.optx[ds.o]; else e.optx[ds.o] = true; });
         render(true); break;
+      case 'sleep':
+        edit(ui.day, function (e) { e.sleep = e.sleep == null ? 7 : Math.min(14, Math.max(2, e.sleep + (+ds.d) * 0.5)); });
+        render(true); break;
+      case 'sleepclr': edit(ui.day, function (e) { delete e.sleep; }); render(true); break;
+      case 'nrg':
+        edit(ui.day, function (e) { if (e.nrg === +ds.v) delete e.nrg; else e.nrg = +ds.v; });
+        render(true); break;
+      case 'achsel': ui.achSel = ui.achSel === ds.id ? null : ds.id; render(true); break;
+      case 'achok': welcomeClose(); break;
+      case 'mvopen': ui.mv = null; openMove(); break;
+      case 'mvpick': ui.mv = +ds.n; openMove(); break;
+      case 'mvback': ui.mv = null; openMove(); break;
+      case 'mvgo': moveGo(); break;
+      case 'mvreset': moveReset(); break;
       case 'bmon': ui.bmq = 1; render(true); break;
       case 'bmno': ui.bmq = 2; render(true); break;
       case 'bmcancel': ui.bmq = 0; render(true); break;
@@ -1749,7 +2025,7 @@
         render(true); break;
       case 'ex':
         edit(ui.day, function (e) {
-          var r = PLAN.rutina[dayDate(ui.day).getDay()];
+          var r = routineFor(ui.day);
           e.ex = e.ex || {};
           if (e.ex[ds.i]) delete e.ex[ds.i]; else e.ex[ds.i] = true;
           if (r.work.every(function (x, n) { return e.ex[n]; }) && !e.move) e.move = 'yes';
