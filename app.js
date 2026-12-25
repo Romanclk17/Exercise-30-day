@@ -25,7 +25,7 @@
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
-  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true } };
+  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true }, body: { on: false, h: null, list: [] } };
   var ui = { tab: 'hoy', day: 1, week: 1, mdow: new Date().getDay(), armed: false, deferred: null, pop: null, celebrate: false };
   var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
 
@@ -38,6 +38,21 @@
     if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (typeof o.hold[k] === 'number') h[k] = o.hold[k]; });
     var th = o && (o.theme === 'light' || o.theme === 'dark') ? o.theme : 'auto';
     return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false) };
+  }
+
+  function normBody(o) {
+    var b = { on: false, h: null, list: [] };
+    if (!o || typeof o !== 'object') return b;
+    b.on = o.on === true;
+    if (+o.h >= 120 && +o.h <= 220) b.h = +o.h;
+    if (Array.isArray(o.list)) o.list.forEach(function (x) {
+      if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.d || '')) return;
+      var w = +x.w, c = +x.c;
+      w = w >= 30 && w <= 250 ? w : null; c = c >= 40 && c <= 160 ? c : null;
+      if (w || c) b.list.push({ d: x.d, w: w, c: c });
+    });
+    b.list.sort(function (a, z) { return a.d < z.d ? -1 : a.d > z.d ? 1 : 0; });
+    return b;
   }
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* sin almacenamiento */ } }
@@ -54,6 +69,7 @@
           if (o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '')) db.reminder = { time: o.reminder.time, rest: !!o.reminder.rest };
           if (typeof o.seenWeek === 'number') db.seenWeek = o.seenWeek;
           db.settings = normSettings(o.settings);
+          db.body = normBody(o.body);
         }
         return;
       }
@@ -311,6 +327,263 @@
       '<p class="foot">' + esc(PLAN.seguridadNutri) + '</p>';
   }
 
+  /* ---------- Medidas: IMC y relación cintura-altura ---------- */
+  var BM = { h: [120, 220], w: [30, 250], c: [40, 160] };
+  var BMZ = [
+    { n: 'Por debajo del rango de referencia', t: 'Puede ser normal para tu cuerpo, pero conviene comentarlo con tu médico o con un nutricionista. Comer variado y entrenar con buena técnica te ayudan.' },
+    { n: 'Dentro del rango de referencia', t: 'Mantené tus hábitos: moverte seguido, dormir bien y comer variado.' },
+    { n: 'Por encima del rango de referencia', t: 'No es un diagnóstico. Sumar movimiento, sueño reparador y comidas variadas ayuda. Si querés una orientación personal, consultá a tu médico.' },
+    { n: 'Bastante por encima del rango', t: 'Es una buena razón para hablarlo con tu médico, que puede orientarte según tu caso. Cada sesión que hacés suma a tu salud.' }
+  ];
+  var BMI = [
+    { n: 'Por debajo de la referencia', t: 'Es un valor bajo para la relación cintura-altura. Si no es lo esperable para vos, conviene comentarlo con tu médico.' },
+    { n: 'Dentro del rango de referencia', t: 'Tu cintura mide menos de la mitad de tu altura, que es lo que se busca como referencia.' },
+    { n: 'Por encima de la referencia', t: 'Se relaciona con más grasa abdominal. Movimiento, buen sueño y alimentación variada ayudan.' },
+    { n: 'Bastante por encima', t: 'Es un buen motivo para consultarlo con tu médico, que puede orientarte según tu caso.' }
+  ];
+  var BMSEG = [[15, 18.5], [18.5, 25], [25, 30], [30, 40]];
+
+  function f1(v) { return (Math.round(v * 10) / 10).toFixed(1).replace('.', ','); }
+  function bmRot(v) { return -90 + 180 * (Math.min(40, Math.max(15, v)) - 15) / 25; }
+  function bmLast(k) {
+    for (var i = db.body.list.length - 1; i >= 0; i--) if (db.body.list[i][k]) return db.body.list[i][k];
+    return null;
+  }
+  function bmInit() {
+    if (ui.bm) return;
+    var h = db.body.h, w = bmLast('w'), c = bmLast('c');
+    ui.bm = { h: h || 170, w: w || 70, c: c, touched: !!(h && w) };
+  }
+  function bmCalc() {
+    var S = ui.bm, r = { imc: null, z: -1, ice: null, iz: -1 };
+    if (S.touched && S.h && S.w) {
+      r.imc = Math.round(S.w / Math.pow(S.h / 100, 2) * 10) / 10;
+      r.z = r.imc < 18.5 ? 0 : r.imc < 25 ? 1 : r.imc < 30 ? 2 : 3;
+    }
+    if (S.touched && S.h && S.c) {
+      r.ice = Math.round(S.c / S.h * 100) / 100;
+      r.iz = r.ice < 0.4 ? 0 : r.ice < 0.5 ? 1 : r.ice < 0.6 ? 2 : 3;
+    }
+    return r;
+  }
+
+  function bmWaistDelta() {
+    var l = db.body.list.filter(function (x) { return x.c; });
+    return l.length >= 2 ? Math.round((l[l.length - 1].c - l[0].c) * 10) / 10 : null;
+  }
+
+  function gaugeSvg(v, live) {
+    var cx = 150, cy = 150, r = 112, gap = 0.014;
+    function ang(x) { return Math.PI * (1 - (x - 15) / 25); }
+    function pt(a, rad) { return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
+    var arcs = BMSEG.map(function (sg, k) {
+      var a0 = ang(sg[0]) - (k ? gap : 0), a1 = ang(sg[1]) + (k < 3 ? gap : 0), p0 = pt(a0, r), p1 = pt(a1, r);
+      return '<path class="bm-seg z' + k + (v != null && BMSEG[k][0] <= v && (v < BMSEG[k][1] || k === 3) ? ' on' : '') + '" d="M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + r + ' ' + r + ' 0 0 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + '"/>';
+    }).join('');
+    var ticks = [18.5, 25, 30].map(function (x) {
+      var q = pt(ang(x), r + 24);
+      return '<text class="bm-tk" x="' + q[0].toFixed(1) + '" y="' + (q[1] + 4).toFixed(1) + '" text-anchor="middle">' + String(x).replace('.', ',') + '</text>';
+    }).join('');
+    var rot = v == null ? -90 : bmRot(v);
+    return '<svg class="bm-svg' + (v == null ? ' idle' : '') + '"' + (live ? ' id="bm-svg"' : '') + ' viewBox="0 0 300 ' + (live ? 214 : 170) + '" role="img" aria-label="Medidor de IMC">' +
+      arcs + ticks +
+      '<g class="bm-needle"' + (live ? ' id="bm-needle"' : '') + ' style="transform:rotate(' + rot.toFixed(1) + 'deg)"><line x1="150" y1="150" x2="150" y2="48"/><circle cx="150" cy="150" r="10"/></g>' +
+      (live ? '<text id="bm-val" class="bm-val" x="150" y="192" text-anchor="middle">' + (v == null ? '—' : f1(v)) + '</text><text class="bm-unit" x="150" y="210" text-anchor="middle">IMC</text>' : '') +
+      '</svg>';
+  }
+
+  function bmCtl(k, label, unit, step, val) {
+    var lim = BM[k], mid = Math.round((lim[0] + lim[1]) / 2);
+    return '<div class="bm-ctl"><label for="bm-n-' + k + '">' + label + '</label><div class="bm-in">' +
+      '<button type="button" class="bm-st" data-a="bmstep" data-k="' + k + '" data-d="-1" aria-label="Restar a ' + label.toLowerCase() + '">−</button>' +
+      '<input id="bm-n-' + k + '" data-bm="' + k + '" type="number" inputmode="decimal" min="' + lim[0] + '" max="' + lim[1] + '" step="' + (k === 'h' ? 1 : 0.1) + '" value="' + (val == null ? '' : val) + '" placeholder="—"><span class="u">' + unit + '</span>' +
+      '<button type="button" class="bm-st" data-a="bmstep" data-k="' + k + '" data-d="1" aria-label="Sumar a ' + label.toLowerCase() + '">+</button></div>' +
+      '<input id="bm-r-' + k + '" data-bm="' + k + '" class="bm-range" type="range" min="' + lim[0] + '" max="' + lim[1] + '" step="' + step + '" value="' + (val == null ? mid : val) + '" aria-label="' + label + ' (deslizador)"></div>';
+  }
+
+  function bmChart(title, unit, key, band) {
+    var pts = db.body.list.filter(function (x) { return x[key] != null; });
+    if (pts.length < 2) return '';
+    var W = 340, H = 150, L = 40, R = 14, T = 12, B = 28;
+    var t0 = parse(pts[0].d).getTime(), span = Math.max(1, parse(pts[pts.length - 1].d).getTime() - t0);
+    var vals = pts.map(function (x) { return x[key]; }), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (band) { lo = Math.min(lo, band[0]); hi = Math.max(hi, band[1]); }
+    var pad = Math.max(1, (hi - lo) * 0.12); lo -= pad; hi += pad;
+    function X(d) { return L + (parse(d).getTime() - t0) / span * (W - L - R); }
+    function Y(v) { return T + (1 - (v - lo) / (hi - lo)) * (H - T - B); }
+    var out = '';
+    if (band) out += '<rect class="bm-band" x="' + L + '" y="' + Y(band[1]).toFixed(1) + '" width="' + (W - L - R) + '" height="' + (Y(band[0]) - Y(band[1])).toFixed(1) + '" rx="6"/>';
+    [hi, (hi + lo) / 2, lo].forEach(function (v) {
+      out += '<line class="gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="gt" x="' + (L - 5) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end">' + Math.round(v) + '</text>';
+    });
+    out += '<polyline class="bm-line" points="' + pts.map(function (x) { return X(x.d).toFixed(1) + ',' + Y(x[key]).toFixed(1); }).join(' ') + '"/>';
+    pts.forEach(function (x) {
+      out += '<circle class="bm-dot" cx="' + X(x.d).toFixed(1) + '" cy="' + Y(x[key]).toFixed(1) + '" r="4"><title>' + fShort(parse(x.d)) + ': ' + f1(x[key]) + ' ' + unit + '</title></circle>';
+    });
+    out += '<text class="gt" x="' + L + '" y="' + (H - 8) + '">' + fShort(parse(pts[0].d)) + '</text><text class="gt" x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end">' + fShort(parse(pts[pts.length - 1].d)) + '</text>';
+    var d = Math.round((vals[vals.length - 1] - vals[0]) * 10) / 10;
+    var dt = d === 0 ? 'Sin cambios desde la primera medición' : (d > 0 ? '+' : '−') + f1(Math.abs(d)) + ' ' + unit + ' desde la primera medición';
+    return '<div class="bm-chart"><div class="bm-ch"><b>' + title + '</b><span>' + dt + '</span></div>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Evolución de ' + title.toLowerCase() + '">' + out + '</svg>' +
+      (band ? '<p class="legend2"><span class="dotk band"></span> Rango de referencia</p>' : '') + '</div>';
+  }
+
+  function vMedOff() {
+    var q = ui.bmq, body;
+    if (q === 1) {
+      body = '<p><b>¿Confirmás que tenés 18 años o más y que no estás embarazada?</b></p>' +
+        '<div class="row"><button type="button" class="btn primary" data-a="bmyes">Sí, activar</button><button type="button" class="btn" data-a="bmno">No</button></div>';
+    } else if (q === 2) {
+      body = '<p>Esta herramienta es solo para personas de 18 años o más y no aplica durante el embarazo. Si tenés dudas sobre tu peso o tu crecimiento, consultalo con tu médico.</p>' +
+        '<div class="row"><button type="button" class="btn" data-a="bmcancel">Entendido</button></div>';
+    } else {
+      body = '<p class="sub">Calculá tu IMC y la relación cintura-altura con un medidor interactivo, y seguí tu evolución. Es una referencia, no un diagnóstico, y los datos quedan solo en tu celular.</p>' +
+        '<div class="row"><button type="button" class="btn primary go" data-a="bmon">Activar medidas</button></div>';
+    }
+    return '<section class="card bm"><div class="bm-teaser">' + gaugeSvg(21.7, false) + '</div><h2>Medidas <span class="chip" style="--cs:var(--sun-soft);--ct:var(--sun-t)">Opcional</span></h2>' + body + '</section>';
+  }
+
+  function vMedidas() {
+    if (!db.body.on) return vMedOff();
+    bmInit();
+    var S = ui.bm, r = bmCalc(), st = stats();
+    var list = db.body.list.slice(-5).reverse().map(function (x) {
+      return '<li><span>' + fShort(parse(x.d)) + ' · ' + (x.w ? f1(x.w) + ' kg' : '—') + (x.c ? ' · cintura ' + f1(x.c) + ' cm' : '') + '</span>' +
+        '<button type="button" class="info rm" data-a="bmdel" data-d="' + x.d + '" aria-label="Borrar la medición del ' + fShort(parse(x.d)) + '">Borrar</button></li>';
+    }).join('');
+    var hm = db.body.h ? db.body.h / 100 : 0;
+    var charts = bmChart('Peso', 'kg', 'w', hm ? [18.5 * hm * hm, 24.9 * hm * hm] : null) +
+      bmChart('Cintura', 'cm', 'c', db.body.h ? [0.4 * db.body.h, 0.5 * db.body.h] : null);
+    var habit = st.sess > 0
+      ? 'Ya completaste ' + plural(st.sess, 'sesión', 'sesiones') + ' del plan. Eso mejora tu salud más allá del número.'
+      : 'Cuando completes tu primera sesión, la vas a ver reflejada acá.';
+    var editing = ui.bmEdit || !db.body.list.length, last = db.body.list[db.body.list.length - 1];
+    var ice = '<div class="ice-wrap"><div class="ice"><i class="z0" style="flex:5"></i><i class="z1" style="flex:10"></i><i class="z2" style="flex:10"></i><i class="z3" style="flex:10"></i></div><span id="bm-mk" class="ice-mk" style="left:0"></span></div>' +
+      '<div class="ice-lab"><span>0,40</span><span>0,50</span><span>0,60</span></div>' +
+      '<p class="bm-ice"><b id="bm-ice-v"></b> <span id="bm-ice-t"></span></p>';
+    var mid;
+    if (editing) {
+      mid = '<p class="sub">' + (db.body.list.length ? 'Estás editando tus medidas. Al guardar se registran como la medición de hoy.' : 'Tu IMC y tu cintura, solo para vos. Mové los controles y mirá el medidor.') + '</p>' +
+        '<div class="bm-gauge">' + gaugeSvg(r.imc, true) + '</div>' +
+        '<div class="bm-res" aria-live="polite"><span id="bm-zone" class="chip zone"></span><p id="bm-msg"></p></div>' +
+        bmCtl('h', 'Altura', 'cm', 1, S.h) + bmCtl('w', 'Peso', 'kg', 0.5, S.w) +
+        '<h3>Cintura (opcional)</h3>' +
+        '<p class="sub">Medí con una cinta a la altura del ombligo, sin apretar y al exhalar.</p>' +
+        bmCtl('c', 'Cintura', 'cm', 0.5, S.c) + ice +
+        '<div class="row"><button type="button" class="btn primary go" id="bm-save" data-a="bmsave">Guardar medidas</button>' +
+        (db.body.list.length ? '<button type="button" class="btn" data-a="bmdiscard">Cancelar</button>' : '') + '</div>';
+    } else {
+      mid = '<p class="sub">Tus medidas guardadas. Tocá «Editar medidas» si necesitás corregirlas o actualizarlas.</p>' +
+        '<div class="bm-gauge">' + gaugeSvg(r.imc, true) + '</div>' +
+        '<div class="bm-res" aria-live="polite"><span id="bm-zone" class="chip zone"></span><p id="bm-msg"></p></div>' +
+        '<div class="bm-sum"><div><small>Altura</small><b>' + f1(db.body.h || S.h) + ' cm</b></div><div><small>Peso</small><b>' + (S.w ? f1(S.w) + ' kg' : '—') + '</b></div><div><small>Cintura</small><b>' + (S.c ? f1(S.c) + ' cm' : '—') + '</b></div></div>' +
+        '<p class="sub">Última medición: ' + fShort(parse(last.d)) + '</p>' + ice +
+        '<div class="row"><button type="button" class="btn primary go" data-a="bmedit">Editar medidas</button></div>';
+    }
+    return '<section class="card bm"><h2>Medidas</h2>' + mid +
+      '<p class="bm-habit">' + esc(habit) + '</p>' +
+      '<ul class="bm-notes"><li>Es una referencia, no un diagnóstico.</li>' +
+      '<li>No distingue músculo de grasa: si ganás masa muscular, el número puede subir sin que sea malo.</li>' +
+      '<li>Si algo te preocupa, consultalo con tu médico.</li></ul>' +
+      '<details class="more"><summary>¿Qué es el IMC y qué no dice?</summary><div class="body">' +
+      '<p>El IMC (índice de masa corporal) relaciona tu peso con tu altura: se calcula dividiendo el peso en kilos por la altura en metros al cuadrado.</p>' +
+      '<p>Sirve como referencia general en adultos, pero no distingue músculo de grasa, no dice dónde se acumula la grasa y no considera tu edad, tu sexo ni tu composición corporal.</p>' +
+      '<p>Por eso se complementa con la relación cintura-altura: se divide la cintura por la altura. Mantenerla por debajo de 0,5 se asocia con menos grasa abdominal.</p>' +
+      '<p>Ningún número define tu salud. Dormir bien, moverte seguido, comer variado y hacerte tus controles médicos pesa más que cualquier cifra.</p></div></details>' +
+      (charts ? '<h3>Tu evolución</h3>' + charts : (db.body.list.length ? '<p class="sub">Con dos mediciones vas a ver tu evolución en un gráfico.</p>' : '')) +
+      (list ? '<h3>Últimas mediciones</h3><ul class="bm-list">' + list + '</ul>' : '') +
+      '<div class="row"><button type="button" class="btn" data-a="share" data-m="body">Compartir mi avance</button><button type="button" class="btn" data-a="bmoff">Desactivar medidas</button></div>' +
+      '<p class="foot">La imagen para compartir nunca muestra tu peso ni tu IMC. Esta herramienta no reemplaza la consulta con un profesional de la salud.</p></section>';
+  }
+
+  var bmShown = null, bmRaf = 0;
+  function bmSync(src) {
+    var S = ui.bm;
+    ['h', 'w', 'c'].forEach(function (k) {
+      var n = $('#bm-n-' + k), g = $('#bm-r-' + k), lim = BM[k];
+      if (n && n !== src && document.activeElement !== n) n.value = S[k] == null ? '' : S[k];
+      if (g && g !== src) g.value = S[k] == null ? Math.round((lim[0] + lim[1]) / 2) : S[k];
+    });
+  }
+  function bmUpdate() {
+    var nd = $('#bm-needle');
+    if (!nd) return;
+    var S = ui.bm, r = bmCalc(), svg = $('#bm-svg'), i;
+    nd.style.transform = 'rotate(' + (r.imc == null ? -90 : bmRot(r.imc)).toFixed(1) + 'deg)';
+    svg.classList.toggle('idle', r.imc == null);
+    var segs = svg.querySelectorAll('.bm-seg');
+    for (i = 0; i < segs.length; i++) segs[i].classList.toggle('on', i === r.z);
+    var val = $('#bm-val');
+    if (r.imc == null) { val.textContent = '—'; bmShown = null; }
+    else if (reduced() || bmShown == null) { val.textContent = f1(r.imc); bmShown = r.imc; }
+    else {
+      cancelAnimationFrame(bmRaf);
+      var from = bmShown, to = r.imc, t0 = performance.now();
+      (function step(t) {
+        var k = Math.min(1, (t - t0) / 450);
+        bmShown = from + (to - from) * k;
+        val.textContent = f1(bmShown);
+        if (k < 1) bmRaf = requestAnimationFrame(step);
+      })(t0);
+    }
+    var zc = $('#bm-zone'), msg = $('#bm-msg');
+    if (r.imc == null) {
+      zc.hidden = true;
+      msg.textContent = 'Mové los controles o escribí tus datos para ver tu resultado.';
+    } else {
+      zc.hidden = false;
+      zc.className = 'chip zone zc' + r.z;
+      zc.textContent = BMZ[r.z].n;
+      msg.textContent = r.imc < 17 ? 'Es un valor bastante bajo. Te recomiendo consultarlo con un profesional de la salud.' : BMZ[r.z].t;
+    }
+    var mk = $('#bm-mk'), iv = $('#bm-ice-v'), it = $('#bm-ice-t');
+    if (r.ice == null) {
+      mk.style.opacity = 0; mk.style.left = '0%'; iv.textContent = ''; it.textContent = 'Sumá tu cintura para ver tu relación cintura-altura.';
+    } else {
+      mk.style.opacity = 1;
+      mk.style.left = (Math.min(1, Math.max(0, (r.ice - 0.35) / 0.35)) * 100).toFixed(1) + '%';
+      iv.textContent = String(r.ice.toFixed(2)).replace('.', ',') + ' · ' + BMI[r.iz].n + '.';
+      it.textContent = BMI[r.iz].t;
+    }
+    var sv = $('#bm-save');
+    if (sv) sv.disabled = !(S.touched && S.h && S.w);
+  }
+  function bmInput(el, commit) {
+    var k = el.dataset.bm, lim = BM[k], S = ui.bm, v = parseFloat(String(el.value).replace(',', '.'));
+    if (isNaN(v)) {
+      if (k === 'c' && el.type === 'number') { S.c = null; S.touched = true; bmSync(el); bmUpdate(); }
+      return;
+    }
+    if (v < lim[0] || v > lim[1]) {
+      if (!commit) return;
+      v = Math.min(lim[1], Math.max(lim[0], v));
+    }
+    S[k] = Math.round(v * 10) / 10;
+    S.touched = true;
+    if (commit && el.type === 'number') el.value = S[k];
+    bmSync(el); bmUpdate();
+  }
+  function bmStep(k, d) {
+    var S = ui.bm, lim = BM[k], cur = S[k] == null ? Math.round((lim[0] + lim[1]) / 2) : S[k];
+    S[k] = Math.round(Math.min(lim[1], Math.max(lim[0], cur + d * (k === 'h' ? 1 : 0.5))) * 10) / 10;
+    S.touched = true;
+    var n = $('#bm-n-' + k); if (n) n.value = S[k];
+    bmSync(null); bmUpdate();
+  }
+  function bmSave() {
+    var S = ui.bm;
+    if (!(S.touched && S.h && S.w)) return;
+    var d = key(new Date());
+    db.body.h = S.h;
+    db.body.list = db.body.list.filter(function (x) { return x.d !== d; });
+    db.body.list.push({ d: d, w: S.w, c: S.c || null });
+    db.body.list.sort(function (a, z) { return a.d < z.d ? -1 : 1; });
+    if (db.body.list.length > 400) db.body.list = db.body.list.slice(-400);
+    ui.bmEdit = false;
+    save(); render(true);
+    toast('Medidas guardadas.');
+  }
+
   /* ---------- Apariencia, ajustes y bienvenida ---------- */
   function applyTheme() {
     var t = db.settings.theme, root = document.documentElement;
@@ -449,7 +722,7 @@
       '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
-      inst + vSettings() +
+      vMedidas() + inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
         '<p class="sub">La app sola no puede avisarte con el celular bloqueado. Por eso genera un archivo para tu calendario, con un evento por día y un aviso a la hora que elijas.</p>' +
         '<div class="field"><label for="rtime">Hora del aviso</label><input type="time" id="rtime" value="' + esc(db.reminder.time) + '"></div>' +
@@ -470,6 +743,8 @@
   /* ---------- Render ---------- */
   var VIEWS = { hoy: vHoy, rutina: vRutina, comidas: vComidas, progreso: vProgreso };
 
+  function afterRender() { if (ui.tab === 'progreso' && db.body.on && ui.bm) { bmShown = null; bmUpdate(); } }
+
   function render(keepScroll, anim) {
     var y = window.scrollY;
     document.querySelectorAll('.tab').forEach(function (b) {
@@ -483,6 +758,7 @@
     ui.pop = null; ui.celebrate = false;
     window.scrollTo(0, keepScroll ? y : 0);
     if (animate) countUp();
+    afterRender();
   }
 
   /* Los números de las tarjetas suben desde cero al entrar a una pantalla. */
@@ -546,7 +822,8 @@
           days: o.days, shop: o.shop && typeof o.shop === 'object' ? o.shop : {},
           reminder: o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '') ? { time: o.reminder.time, rest: !!o.reminder.rest } : { time: '18:00', rest: false },
           seenWeek: +o.seenWeek || 0,
-          settings: normSettings(o.settings)
+          settings: normSettings(o.settings),
+          body: normBody(o.body)
         };
         save();
         ui.day = clampDay(todayIdx());
@@ -1299,6 +1576,11 @@
       sub = fShort(dayDate(1)) + ' al ' + fShort(dayDate(TOTAL));
       avg = st.avg;
       tiles = [[String(st.sess), 'sesiones hechas'], [String(st.streak), st.streak === 1 ? 'día seguido' : 'días seguidos'], [st.logged + '/' + TOTAL, 'días registrados']];
+      if (mode === 'body') {
+        title = 'Cuidando mi salud';
+        var wdl = bmWaistDelta();
+        if (wdl != null && wdl < 0) tiles[2] = ['−' + f1(Math.abs(wdl)) + ' cm', 'de cintura'];
+      }
     }
 
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -1319,7 +1601,7 @@
     for (k = 0; k < 3; k++) {
       var tx = 85 + k * 310;
       c.fillStyle = 'rgba(255,255,255,.12)'; rr(c, tx, 800, 290, 170, 28); c.fill();
-      c.fillStyle = '#fff'; c.font = '800 76px ' + F; c.fillText(tiles[k][0], tx + 145, 866);
+      c.fillStyle = '#fff'; c.font = '800 ' + (tiles[k][0].length > 5 ? 56 : 76) + 'px ' + F; c.fillText(tiles[k][0], tx + 145, 866);
       c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '500 28px ' + F; c.fillText(tiles[k][1], tx + 145, 930);
     }
 
@@ -1364,7 +1646,7 @@
       try { can = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] })); } catch (e) { can = false; }
       sheet.setAttribute('aria-label', 'Imagen de tu progreso');
       sheet.innerHTML = '<div class="sheet-bg" data-a="close"></div><div class="sheet-card t-bici">' +
-        '<div class="sheet-head"><div><span class="chip">' + (mode === 'week' ? 'Semana ' + w : 'Todo el plan') + '</span><h2>Tu progreso</h2></div>' +
+        '<div class="sheet-head"><div><span class="chip">' + (mode === 'week' ? 'Semana ' + w : mode === 'body' ? 'Mi avance' : 'Todo el plan') + '</span><h2>Tu progreso</h2></div>' +
         '<button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' +
         '<img class="share-img" src="' + shareUrl + '" alt="Imagen resumen de tu progreso en la rutina de 30 días">' +
         '<div class="row">' + (can ? '<button type="button" class="btn primary" data-a="sharenow">Compartir</button>' : '') +
@@ -1406,6 +1688,19 @@
       case 'optdone':
         edit(ui.day, function (e) { e.optx = e.optx || {}; if (e.optx[ds.o]) delete e.optx[ds.o]; else e.optx[ds.o] = true; });
         render(true); break;
+      case 'bmon': ui.bmq = 1; render(true); break;
+      case 'bmno': ui.bmq = 2; render(true); break;
+      case 'bmcancel': ui.bmq = 0; render(true); break;
+      case 'bmyes': db.body.on = true; ui.bmq = 0; ui.bm = null; save(); render(true); break;
+      case 'bmoff': db.body.on = false; ui.bm = null; ui.bmEdit = false; save(); render(true); toast('Medidas desactivadas. Tus datos se conservan.'); break;
+      case 'bmstep': bmStep(ds.k, +ds.d); break;
+      case 'bmsave': bmSave(); break;
+      case 'bmedit': ui.bmEdit = true; ui.bm = null; render(true); break;
+      case 'bmdiscard': ui.bmEdit = false; ui.bm = null; render(true); break;
+      case 'bmdel':
+        db.body.list = db.body.list.filter(function (x) { return x.d !== ds.d; });
+        if (!db.body.list.length) { db.body.h = null; }
+        ui.bm = null; save(); render(true); toast('Medición borrada.'); break;
       case 'theme': db.settings.theme = ds.v; save(); applyTheme(); render(true); break;
       case 'swelcome': db.settings.welcome = !db.settings.welcome; save(); render(true); break;
       case 'sphr': db.settings.phrases = !db.settings.phrases; save(); render(true); break;
@@ -1486,8 +1781,10 @@
   });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'notes') edit(ui.day, function (e) { e.notes = ev.target.value; });
+    else if (ev.target.dataset && ev.target.dataset.bm) bmInput(ev.target, false);
   });
   document.addEventListener('change', function (ev) {
+    if (ev.target.dataset && ev.target.dataset.bm) { bmInput(ev.target, true); return; }
     if (ev.target.id === 'start' && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) {
       db.start = ev.target.value; save();
       ui.day = clampDay(todayIdx()); render(true);
