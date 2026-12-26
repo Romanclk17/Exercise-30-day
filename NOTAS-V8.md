@@ -2,5 +2,16 @@
 Diseño visual de V7 + todas las funciones del repositorio (logros, sueño y energía, mover sesión, modo guiado, medidas).
 - Medidas vuelve a ser funcional, pero opcional y apagada por defecto; la entrada es la tarjeta informativa sobre el IMC.
 - La imagen para compartir nunca muestra peso ni IMC.
-- Service worker: rutina30-v7.
+- 
 Subir el contenido al repositorio reemplazando los archivos. No borrar el almacenamiento del navegador.
+- Comidas: nueva tarjeta desplegable "Comer bien, sin complicarse" (flexibilidad, hábitos, escuchar al cuerpo, cena liviana, impacto en la salud). Las comidas y la lista de compras no cambian.
+- Service worker: rutina30-v9.
+- Registro de repeticiones y peso: panel "Anotá tu serie" en el modo guiado (opcional), sección "Tu registro" con gráfico en cada ficha, tarjeta "Tus marcas" en Progreso y aviso de marca personal. Se guarda en la copia de seguridad (campo `log`).
+- El peso solo se puede anotar en ejercicios con mancuernas o botellas (remo, peso muerto, press de hombros, press de pecho, curl y elevación lateral). Los de peso corporal anotan solo repeticiones; plancha, movilidad y ciclismo no se anotan. Service worker: rutina30-v10.
+- La sugerencia de repeticiones ahora es por ejercicio (por ejemplo "8–12 repeticiones" o "8–10 repeticiones por lado") en la tarjeta del modo guiado y como guía dentro del campo de repeticiones. Service worker: rutina30-v11.
+- Recordatorios: aviso dentro de la app en Hoy si ya pasó la hora elegida y todavía no registraste el día (se puede desactivar en Progreso). El archivo de calendario sigue siendo la forma de recibir avisos con la app cerrada.
+- Resumen de los 30 días: tarjeta "Tus 30 días" en Progreso (aparece al acercarse el final del plan) con imagen para compartir.
+- Service worker: rutina30-v12.
+- Bloque 2 (siguiente nivel): tarjeta en Progreso que ofrece pasar al Bloque 2 (3 vueltas, ejercicios nuevos) con confirmación; se puede volver al Bloque 1 y los registros no se borran. Ejercicios nuevos con ficha y animación: sentadilla con pausa, zancada con pausa, bird-dog con pausa, flexiones con superficie baja, puente con una pierna y peso muerto a una pierna.
+- 6 logros nuevos (20 en total): Llevás la cuenta, Marca personal, Cinco marcas, Nuevo nivel, Bloque 2 en marcha, Bloque 2 completo.
+- Service worker: rutina30-v13.

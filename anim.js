@@ -236,6 +236,38 @@
     });
   }
 
+  /* ---- Ejercicios del Bloque 2: variaciones de las figuras anteriores ---- */
+  function variant(base, extra) {
+    var o = {}, b = SPECS[base];
+    Object.keys(b).forEach(function (k) { o[k] = b[k]; });
+    Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+    return o;
+  }
+  SPECS['Sentadilla con pausa'] = variant('Sentadilla sin carga', { hold: [600, 2400], note: 'Abajo, pausá unos 2 segundos antes de subir.' });
+  SPECS['Zancada con pausa'] = variant('Zancada asistida', { hold: [500, 2400], note: 'Abajo, pausá unos 2 segundos antes de subir.' });
+  SPECS['Bird-dog con pausa'] = variant('Bird-dog', { hold: [900, 2600], note: 'Sostené unos 2 segundos con brazo y pierna estirados.' });
+  (function () {
+    var ank = [78, 112], a = straight(ank, 66), b = straight(ank, 81);
+    SPECS['Flexiones con superficie baja'] = {
+      props: ['M146 102H190M152 102V118M184 102V118'],
+      A: P(a.hip, a.tor, [[160, 102], [157, 102]], [ank, [ank[0] - 3, ank[1]]], [60, 60], 10),
+      B: P(b.hip, b.tor, [[160, 102], [157, 102]], [ank, [ank[0] - 3, ank[1]]], [60, 60], 10),
+      hold: [500, 400], move: 1300
+    };
+  })();
+  SPECS['Puente con una pierna'] = {
+    props: [], note: 'Una pierna queda estirada en el aire, la cadera no se cae.',
+    A: P([96, LY], 180, [[96, LY], [92, LY]], [[127, LY], [123, LY]], [0, 0], 0),
+    B: P([86, 88], 137.3, [[96, LY], [92, LY]], [[127, LY], [138, 72]], [0, 0], 42),
+    hold: [700, 1100], move: 1500
+  };
+  SPECS['Peso muerto a una pierna'] = {
+    props: [], db: 'both', note: 'Una pierna se estira hacia atrás mientras el torso baja.',
+    A: P([100, 58], -90, [[103, 58], [101, 58]], [[100, 114], [97, 114]]),
+    B: P([80, 64], -20, [[118, 90], [116, 90]], [[96, 114], [28, 60]], [0, 0], 20),
+    hold: [600, 800], move: 1800
+  };
+
   function addNote(host, spec) {
     if (!spec.note) return;
     var n = document.createElement('p'); n.className = 'an-note'; n.textContent = spec.note;

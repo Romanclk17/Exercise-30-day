@@ -1297,3 +1297,39 @@ textarea {
 @media (max-width: 390px) {
   .bm-info .bm-info-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Registro de repeticiones y peso ---------- */
+.reg{margin:14px 0 4px;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--slate-soft)}
+.reg h3{margin:0 0 10px;font-size:1rem}
+.reg h3 small{font-weight:500;color:var(--muted)}
+.reg-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.reg-f label{display:block;font-size:.82rem;font-weight:600;color:var(--muted);margin-bottom:4px}
+.reg-f label small{font-weight:500}
+.reg-in{display:flex;align-items:center;gap:4px}
+.reg-in .ico2{width:36px;height:40px;flex:0 0 36px;font-size:1.15rem}
+.reg-in input{width:100%;min-width:0;height:40px;text-align:center;font:inherit;font-weight:700;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;-moz-appearance:textfield}
+.reg-in input::-webkit-outer-spin-button,.reg-in input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.reg-in input::placeholder{color:var(--muted);font-weight:500}
+.reg-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.reg-sum div{background:var(--slate-soft);border-radius:14px;padding:10px 8px;text-align:center}
+.reg-sum small{display:block;color:var(--muted);font-size:.74rem}
+.reg-sum b{font-size:.95rem}
+.lg-fig{margin:8px 0}
+.lg-fig svg{width:100%;height:auto;display:block}
+.lg-bar{fill:var(--slate)}
+.lg-bar.last{fill:var(--teal)}
+.lg-v{font-size:9px;font-weight:700;fill:var(--ink)}
+.lg-d{font-size:8.5px;fill:var(--muted)}
+.lg-fig figcaption{text-align:center;margin-top:2px}
+.reg-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.reg-li{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;font:inherit;color:var(--ink);background:var(--slate-soft);border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer}
+.reg-li small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.reg-best{font-weight:700;color:var(--teal-t);white-space:nowrap;font-size:.9rem}
+.reg-row.one{grid-template-columns:1fr}
+.reg-hint{margin:2px 0 0;font-size:.82rem}
+
+/* ---------- Aviso de recordatorio y cierre ---------- */
+.remind{border-left:5px solid var(--sun);background:var(--sun-soft)}
+.remind b{color:var(--sun-t)}
+.remind .row{margin-top:10px}
+.cierre .reg-sum{margin:12px 0}

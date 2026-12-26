@@ -25,7 +25,7 @@
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
-  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false }, seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true }, body: { on: false, h: null, list: [] }, over: {}, ach: {}, rec: { hold: {} } };
+  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false, app: true }, block: 1, b1: '', seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true }, body: { on: false, h: null, list: [] }, over: {}, ach: {}, rec: { hold: {}, pr: 0 }, log: {} };
   var ui = { tab: 'hoy', day: 1, week: 1, mdow: new Date().getDay(), armed: false, deferred: null, pop: null, celebrate: false };
   var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
 
@@ -74,7 +74,66 @@
   function normRec(o) {
     var h = {};
     if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (+o.hold[k] > 0 && +o.hold[k] < 600) h[k] = +o.hold[k]; });
-    return { hold: h };
+    return { hold: h, pr: Math.max(0, Math.min(9999, Math.floor(+(o && o.pr)) || 0)) };
+  }
+
+  /* Registro de repeticiones y peso: log[ejercicio][fecha] = { w: kg, r: repeticiones, s: series } (la mejor serie del día). */
+  function normLog(o) {
+    var r = {};
+    if (!o || typeof o !== 'object') return r;
+    Object.keys(o).slice(0, 120).forEach(function (k) {
+      var d = o[k], out = {};
+      if (!d || typeof d !== 'object') return;
+      Object.keys(d).forEach(function (dk) {
+        var v = d[dk], w = v ? +v.w : 0, n = v ? Math.floor(+v.r) : 0;
+        if (DKEY.test(dk) && v && n >= 0 && n <= 500 && w >= 0 && w <= 1000 && (n > 0 || w > 0)) {
+          out[dk] = { w: w > 0 ? Math.round(w * 2) / 2 : 0, r: n || 0, s: Math.max(1, Math.min(30, Math.floor(+v.s) || 1)) };
+        }
+      });
+      var ks = Object.keys(out).sort();
+      while (ks.length > 120) delete out[ks.shift()];
+      if (ks.length) r[String(k).slice(0, 60)] = out;
+    });
+    return r;
+  }
+  function logBase(n) { return PLAN.alias[n] || n; }
+  /* 'rp' = repeticiones y peso, 'r' = solo repeticiones, '' = no se anota */
+  function regKind(n) {
+    n = logBase(n);
+    var R = PLAN.registro || {};
+    return (R.peso || []).indexOf(n) >= 0 ? 'rp' : (R.reps || []).indexOf(n) >= 0 ? 'r' : '';
+  }
+  function logBetter(w, r, bw, br) { return w > bw || (w === bw && r > br); }
+  function logDays(name) { var L = db.log[logBase(name)] || {}; return Object.keys(L).sort().map(function (d) { return { d: d, w: L[d].w, r: L[d].r, s: L[d].s }; }); }
+  function logBest(name, except) {
+    var b = null;
+    logDays(name).forEach(function (x) { if (x.d !== except && (!b || logBetter(x.w, x.r, b.w, b.r))) b = x; });
+    return b;
+  }
+  function logLast(name, except) {
+    var a = logDays(name).filter(function (x) { return x.d !== except; });
+    return a.length ? a[a.length - 1] : null;
+  }
+  /* Anota una serie. Devuelve true si supera la marca anterior. */
+  function logAdd(name, w, r, d) {
+    name = logBase(name); if (regKind(name) === 'r') w = 0;
+    w = Math.max(0, Math.round((+w || 0) * 2) / 2); r = Math.max(0, Math.floor(+r || 0));
+    if (!(w > 0 || r > 0) || r > 500 || w > 1000) return null;
+    var prev = logBest(name, d), L = db.log[name] = db.log[name] || {}, cur = L[d];
+    var e = cur ? { w: cur.w, r: cur.r, s: Math.min(30, cur.s + 1) } : { w: w, r: r, s: 1 };
+    if (cur && logBetter(w, r, cur.w, cur.r)) { e.w = w; e.r = r; }
+    L[d] = e;
+    var ks = Object.keys(L).sort();
+    while (ks.length > 120) delete L[ks.shift()];
+    save();
+    var isPr = !!(prev && logBetter(w, r, prev.w, prev.r));
+    if (isPr && !(cur && prev && logBetter(cur.w, cur.r, prev.w, prev.r))) db.rec.pr = (db.rec.pr || 0) + 1;
+    save();
+    return isPr;
+  }
+  function logTxt(x) {
+    if (!x) return '';
+    return (x.r ? x.r + ' rep' : '') + (x.r && x.w ? ' · ' : '') + (x.w ? f1(x.w) + ' kg' : '');
   }
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* sin almacenamiento */ } }
@@ -88,11 +147,12 @@
           if (/^\d{4}-\d{2}-\d{2}$/.test(o.start || '')) db.start = o.start;
           db.days = o.days && typeof o.days === 'object' ? o.days : {};
           db.shop = o.shop && typeof o.shop === 'object' ? o.shop : {};
-          if (o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '')) db.reminder = { time: o.reminder.time, rest: !!o.reminder.rest };
+          if (o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '')) db.reminder = { time: o.reminder.time, rest: !!o.reminder.rest, app: o.reminder.app !== false };
           if (typeof o.seenWeek === 'number') db.seenWeek = o.seenWeek;
           db.settings = normSettings(o.settings);
+          db.block = o.block === 2 ? 2 : 1; db.b1 = DKEY.test(o.b1 || '') ? o.b1 : '';
           db.body = normBody(o.body);
-          db.over = normOver(o.over); db.ach = normAch(o.ach); db.rec = normRec(o.rec);
+          db.over = normOver(o.over); db.ach = normAch(o.ach); db.rec = normRec(o.rec); db.log = normLog(o.log);
         }
         return;
       }
@@ -131,7 +191,8 @@
   var LBL = { yes: 'Sí', part: 'Parcial', no: 'No' };
 
   function dowFor(i) { var o = db.over[key(dayDate(i))]; return o ? o.r : dayDate(i).getDay(); }
-  function routineFor(i) { return PLAN.rutina[dowFor(i)]; }
+  function blockRoutines() { return db.block === 2 && PLAN.rutina2 ? PLAN.rutina2 : PLAN.rutina; }
+  function routineFor(i) { return blockRoutines()[dowFor(i)]; }
   function idxOfKey(k) { for (var n = 1; n <= TOTAL; n++) if (key(dayDate(n)) === k) return n; return 0; }
 
   function getE(i) { return db.days[key(dayDate(i))] || null; }
@@ -196,6 +257,19 @@
   function plural(n, a, b) { return n + ' ' + (n === 1 ? a : b); }
 
   /* ---------- Vista: Hoy ---------- */
+  /* Aviso dentro de la app: si ya pasó la hora elegida y hoy no registraste nada. */
+  function vRecordar(i, r, e) {
+    var rm = db.reminder;
+    if (rm.app === false || ui.remOff || i !== todayIdx() || isLogged(e)) return '';
+    if (r.type === 'descanso' && !rm.rest) return '';
+    var hm = (rm.time || '18:00').split(':').map(Number), now = new Date();
+    if (now.getHours() * 60 + now.getMinutes() < hm[0] * 60 + hm[1]) return '';
+    return '<section class="card remind" role="status"><div><b>Todavía no registraste hoy</b>' +
+      '<p class="sub">' + (r.type === 'descanso' ? 'Hoy es de descanso: contá cómo dormiste y cómo te sentís.' : 'Tu sesión de hoy: ' + esc(r.name) + '.') + '</p></div>' +
+      '<div class="row">' + (r.type !== 'descanso' ? '<button type="button" class="btn primary" data-a="gopen">Empezar</button>' : '') +
+      '<button type="button" class="btn" data-a="remlater">Más tarde</button></div></section>';
+  }
+
   function vHoy() {
     var i = ui.day, date = dayDate(i), dow = date.getDay(), r = routineFor(i);
     var e = getE(i) || {}, a = adh(e), t = todayIdx();
@@ -246,9 +320,10 @@
       '</section>' +
 
       weekBanner() +
+      vRecordar(i, r, e) +
 
       '<section class="card session t-' + r.type + '">' +
-        '<span class="chip">' + PLAN.tipos[r.type] + '</span>' +
+        '<span class="chip">' + PLAN.tipos[r.type] + (db.block === 2 && r.checklist ? ' · Bloque 2' : '') + '</span>' +
         '<h2>' + esc(r.name) + '</h2>' +
         work +
         (pills ? '<div class="pills">' + pills + '</div>' : '') +
@@ -432,12 +507,21 @@
     { id: 'full', n: 'Día redondo', e: '⭐', d: 'Un día con la sesión y los 4 hábitos en «Sí».', t: 1, v: function (c) { return c.full; } },
     { id: 'opt3', n: 'Un extra', e: '🎯', d: 'Completá 3 ejercicios opcionales.', t: 3, v: function (c) { return c.opt; } },
     { id: 'sleep5', n: 'Noches reparadoras', e: '🌙', d: 'Registrá 7 horas de sueño o más en 5 días.', t: 5, v: function (c) { return c.sleep7; } },
+    { id: 'reg5', n: 'Llevás la cuenta', e: '📝', d: 'Anotá repeticiones o pesos en 5 días distintos.', t: 5, v: function (c) { return c.regDays; } },
+    { id: 'pr1', n: 'Marca personal', e: '🥇', d: 'Superá tu mejor serie en un ejercicio.', t: 1, v: function (c) { return c.pr; } },
+    { id: 'pr5', n: 'Cinco marcas', e: '📈', d: 'Superá tu mejor serie cinco veces.', t: 5, v: function (c) { return c.pr; } },
+    { id: 'b2go', n: 'Nuevo nivel', e: '🪜', d: 'Empezá el Bloque 2.', t: 1, v: function (c) { return c.b2; } },
+    { id: 'b2ses', n: 'Bloque 2 en marcha', e: '🧗', d: 'Completá 5 sesiones en el Bloque 2.', t: 5, v: function (c) { return c.b2 ? c.sess : 0; } },
+    { id: 'b2all', n: 'Bloque 2 completo', e: '🏁', d: 'Registrá los 30 días del Bloque 2.', t: 30, v: function (c) { return c.b2 ? c.logged : 0; } },
     { id: 'all', n: 'Los 30 días', e: '🎉', d: 'Registrá los 30 días del plan.', t: 30, v: function (c) { return c.logged; } }
   ];
   function achById(id) { for (var k = 0; k < ACH.length; k++) if (ACH[k].id === id) return ACH[k]; return null; }
 
   function achCtx() {
-    var c = { sess: 0, maxStreak: 0, weeks: 0, bici: 0, full: 0, opt: 0, sleep7: 0, logged: 0, plank: +((db.rec.hold || {}).Plancha || 0) }, run = 0, i, w;
+    var c = { sess: 0, maxStreak: 0, weeks: 0, bici: 0, full: 0, opt: 0, sleep7: 0, logged: 0, plank: +((db.rec.hold || {}).Plancha || 0), pr: db.rec.pr || 0, regDays: 0, b2: db.block === 2 ? 1 : 0 }, run = 0, i, w;
+    var rd = {};
+    Object.keys(db.log).forEach(function (n) { Object.keys(db.log[n]).forEach(function (d) { rd[d] = 1; }); });
+    c.regDays = Object.keys(rd).length;
     for (i = 1; i <= TOTAL; i++) {
       var e = getE(i), r = routineFor(i);
       if (isLogged(e)) { c.logged++; run++; if (run > c.maxStreak) c.maxStreak = run; } else run = 0;
@@ -478,6 +562,56 @@
     document.body.classList.add('lock');
     var f = $('.btn.primary', w); if (f) f.focus({ preventScroll: true });
     confetti($('.ach-pop', w));
+  }
+
+  /* Resumen de los 30 días: aparece cuando el plan está por terminar o ya tenés mucho registrado. */
+  /* Siguiente nivel (Bloque 2): se ofrece al terminar o avanzar bien el Bloque 1; nunca se impone. */
+  function vNivel() {
+    if (!PLAN.rutina2) return '';
+    var st = stats();
+    if (db.block === 2) {
+      return '<section class="card nivel"><span class="chip">Bloque 2</span><h2>Estás en el Bloque 2</h2>' +
+        '<p class="sub">3 vueltas por sesión y ejercicios nuevos. Si un día venís cansado o con molestias, hacé menos vueltas o la versión fácil de cada ficha.</p>' +
+        '<div class="row">' + (ui.b2q === 'back'
+          ? '<button type="button" class="btn primary" data-a="b2back">Sí, volver al Bloque 1</button><button type="button" class="btn" data-a="b2cancel">Cancelar</button>'
+          : '<button type="button" class="btn" data-a="b2backq">Volver al Bloque 1</button>') + '</div>' +
+        '<p class="foot">Tus registros no se borran: quedan guardados por fecha.</p></section>';
+    }
+    if (todayIdx() < TOTAL - 5 && st.logged < 18 && st.sess < 9) return '';
+    return '<section class="card nivel"><span class="chip">Siguiente nivel</span><h2>Bloque 2: un paso más</h2>' +
+      '<p class="sub">Tres vueltas en cada sesión de fuerza y ejercicios nuevos: sentadilla y zancada con pausa, flexiones más bajas, puente y peso muerto a una pierna.</p>' +
+      '<ul class="bm-notes"><li>Pasá solo si las sesiones actuales te salen cómodas y descansás bien.</li><li>Si estás cansado o con molestias, quedate en el Bloque 1 el tiempo que necesites.</li><li>Empieza un nuevo conteo de 30 días. Tus registros anteriores se conservan.</li></ul>' +
+      '<div class="row">' + (ui.b2q === 'go'
+        ? '<button type="button" class="btn primary go" data-a="b2go">Sí, empezar el Bloque 2</button><button type="button" class="btn" data-a="b2cancel">Cancelar</button>'
+        : '<button type="button" class="btn primary go" data-a="b2goq">Pasar al Bloque 2</button>') + '</div></section>';
+  }
+  function setBlock(b) {
+    var today = new Date(); today.setHours(12, 0, 0, 0);
+    if (b === 2) {
+      db.b1 = db.start;
+      var t = new Date(today);
+      if (isLogged(db.days[key(today)])) t.setDate(t.getDate() + 1);
+      db.start = key(t); db.block = 2;
+    } else {
+      db.block = 1;
+      if (db.b1) db.start = db.b1;
+      db.b1 = '';
+    }
+    db.over = {};
+    ui.b2q = null; ui.day = clampDay(todayIdx()); ui.week = 1;
+    save(); achCheck(); render(false);
+  }
+  function monthData() {
+    var c = achCtx(), st = stats(), medals = Object.keys(db.ach).length, marks = Object.keys(db.log).filter(function (n) { return logDays(n).length; }).length;
+    return { c: c, st: st, medals: medals, marks: marks };
+  }
+  function vCierre() {
+    var m = monthData();
+    if (todayIdx() < 25 && m.st.logged < 20) return '';
+    return '<section class="card cierre"><span class="chip">Cierre</span><h2>Tus 30 días</h2>' +
+      '<p class="sub">Un repaso de todo el recorrido. Cada día que registraste cuenta, haya salido perfecto o no.</p>' +
+      '<div class="reg-sum"><div><small>Sesiones</small><b>' + m.st.sess + '</b></div><div><small>Mejor racha</small><b>' + m.c.maxStreak + '</b></div><div><small>Logros</small><b>' + m.medals + '/' + ACH.length + '</b></div></div>' +
+      '<div class="row"><button type="button" class="btn primary go" data-a="share" data-m="month">Compartir resumen de los 30 días</button></div></section>';
   }
 
   function vLogros() {
@@ -528,7 +662,7 @@
   function vRutina() {
     var nowDow = new Date().getDay();
     var days = PLAN.orden.map(function (dow) {
-      var r = PLAN.rutina[dow];
+      var r = blockRoutines()[dow];
       var items = r.checklist
         ? '<ul class="ul lst">' + r.work.map(function (x) { return '<li><button type="button" class="linkb" data-a="ficha" data-f="' + esc(x) + '">' + esc(x) + '</button></li>'; }).join('') + '</ul>' +
           '<p class="sub">Tocá un ejercicio para ver cómo se hace.</p>'
@@ -575,7 +709,37 @@
         '<p class="sub">Tildá lo que ya tenés o ya compraste.' + (n ? ' Marcados: ' + n + '.' : '') + '</p>' + shop +
         (n ? '<div class="row"><button type="button" class="btn" data-a="shopclear">Destildar todo</button></div>' : '') +
       '</section>' +
+      vComerBien() +
       '<p class="foot">' + esc(PLAN.seguridadNutri) + '</p>';
+  }
+
+  function vComerBien() {
+    return '<section class="card bm-info comer">' +
+      '<span class="chip">Para consultar</span>' +
+      '<h2>Comer bien, sin complicarse</h2>' +
+      '<p class="sub">Comer bien no es comer perfecto. Casi todo cabe en cantidades razonables, y lo que más suma es que la mayor parte de tus comidas sean variadas y simples. Un día distinto no arruina nada.</p>' +
+      '<details class="more"><summary>Sin alimentos buenos ni malos</summary><div class="body">' +
+        '<p>Ningún alimento es «prohibido». Los esquemas muy rígidos suelen generar culpa y ciclos de restricción y exceso. Lo que pesa en tu salud es lo que hacés casi todos los días, no una comida puntual.</p>' +
+        '<p>Disfrutar de comer también cuenta: comer con gusto, acompañado y sin apuro es parte de una buena relación con la comida.</p>' +
+      '</div></details>' +
+      '<details class="more"><summary>Hábitos que suman, de a un paso</summary><div class="body">' +
+        '<p>Elegí una sola cosa para sostener durante un tiempo y recién después sumá otra:</p>' +
+        '<p>• Una verdura o fruta más en el día.<br>• Agua en lugar de bebidas azucaradas.<br>• Más comida casera y menos ultraprocesados.<br>• Una fuente de proteína en cada comida principal: legumbres, huevos, pescado, carnes o lácteos.<br>• Como idea general, un plato donde las verduras ocupen buena parte.</p>' +
+        '<p>Las cantidades exactas dependen de cada persona. Para eso, lo mejor es una consulta con un nutricionista.</p>' +
+      '</div></details>' +
+      '<details class="more"><summary>Escuchar al cuerpo</summary><div class="body">' +
+        '<p>Comer despacio, sin pantallas, ayuda a notar cuándo ya estás satisfecho. Distinguir el hambre real del aburrimiento o del cansancio lleva práctica; no hace falta hacerlo perfecto.</p>' +
+        '<p>También mirá cómo te sentís después de comer: energía, digestión y sueño dan pistas útiles.</p>' +
+      '</div></details>' +
+      '<details class="more"><summary>La cena liviana y el descanso</summary><div class="body">' +
+        '<p>A algunas personas les ayuda cenar con un margen de dos o tres horas antes de dormir y evitar comidas muy abundantes o muy tarde: se duerme más cómodo y se descansa mejor.</p>' +
+        '<p>No es una regla. Si te sirve, probalo unos días y fijate cómo dormís en tu tarjeta de «Sueño y energía». Si tu rutina no lo permite, está bien.</p>' +
+      '</div></details>' +
+      '<details class="more"><summary>Impacto en la salud</summary><div class="body">' +
+        '<p>Lo que comés se relaciona con tu energía diaria, tu ánimo, tu recuperación después de entrenar y, a largo plazo, con el cuidado del corazón y del azúcar en sangre. Ningún alimento solo cambia esto: importa el conjunto y la constancia.</p>' +
+      '</div></details>' +
+      '<p class="bm-habit">Esta información es general y no reemplaza a un profesional. Si tenés una condición de salud, estás embarazada o en lactancia, o tuviste dificultades con la comida, consultalo antes de cambiar tu alimentación.</p>' +
+    '</section>';
   }
 
   /* ---------- Medidas: IMC y relación cintura-altura ---------- */
@@ -982,9 +1146,10 @@
       '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
-      vLogros() + vSleepStats() + vMedidas() + inst + vSettings() +
+      vNivel() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
-        '<p class="sub">La app sola no puede avisarte con el celular bloqueado. Por eso genera un archivo para tu calendario, con un evento por día y un aviso a la hora que elijas.</p>' +
+        '<p class="sub">Una app instalada desde el navegador no puede mandar avisos por su cuenta con el celular bloqueado. Por eso hay dos ayudas: un aviso dentro de la app y un archivo para tu calendario, que sí te avisa con la app cerrada.</p>' +
+        '<label class="check"><input type="checkbox" id="rapp"' + (db.reminder.app !== false ? ' checked' : '') + '><span>Avisarme al abrir la app si todavía no registré el día</span></label>' +
         '<div class="field"><label for="rtime">Hora del aviso</label><input type="time" id="rtime" value="' + esc(db.reminder.time) + '"></div>' +
         '<label class="check"><input type="checkbox" id="rrest"' + (db.reminder.rest ? ' checked' : '') + '><span>Incluir también los días de descanso</span></label>' +
         '<div class="row"><button type="button" class="btn primary" data-a="ics">Descargar recordatorios</button></div>' +
@@ -1083,11 +1248,12 @@
         db = {
           start: /^\d{4}-\d{2}-\d{2}$/.test(o.start || '') ? o.start : PLAN.defaultStart,
           days: o.days, shop: o.shop && typeof o.shop === 'object' ? o.shop : {},
-          reminder: o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '') ? { time: o.reminder.time, rest: !!o.reminder.rest } : { time: '18:00', rest: false },
+          reminder: o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '') ? { time: o.reminder.time, rest: !!o.reminder.rest, app: o.reminder.app !== false } : { time: '18:00', rest: false, app: true },
           seenWeek: +o.seenWeek || 0,
+          block: o.block === 2 ? 2 : 1, b1: DKEY.test(o.b1 || '') ? o.b1 : '',
           settings: normSettings(o.settings),
           body: normBody(o.body),
-          over: normOver(o.over), ach: normAch(o.ach), rec: normRec(o.rec)
+          over: normOver(o.over), ach: normAch(o.ach), rec: normRec(o.rec), log: normLog(o.log)
         };
         save();
         ui.day = clampDay(todayIdx());
@@ -1101,6 +1267,75 @@
   }
 
   /* ---------- Fichas de ejercicios ---------- */
+  /* ---------- Registro de repeticiones y peso ---------- */
+  function regCtl(f, label, unit, step, val, ph, pre) {
+    pre = pre || 'reg-';
+    return '<div class="reg-f"><label for="' + pre + f + '">' + label + (unit ? ' <small>(' + unit + ')</small>' : '') + '</label>' +
+      '<div class="reg-in"><button type="button" class="ico2" data-a="regstep" data-f="' + f + '" data-s="-' + step + '" aria-label="Menos ' + label.toLowerCase() + '">−</button>' +
+      '<input type="number" id="' + pre + f + '" inputmode="' + (f === 'w' ? 'decimal' : 'numeric') + '" min="0" step="' + step + '" data-reg="' + f + '" value="' + (val === '' ? '' : esc(String(val))) + '" placeholder="' + (ph ? esc(String(ph)) : '0') + '">' +
+      '<button type="button" class="ico2" data-a="regstep" data-f="' + f + '" data-s="' + step + '" aria-label="Más ' + label.toLowerCase() + '">+</button></div></div>';
+  }
+  /* Sugerencia de repeticiones para un ejercicio de la sesión: sale del plan del día, con "por lado" cuando corresponde. */
+  function doseRange(r) { var sr = r && r.series || '', m = /(\d+\s*[–-]\s*\d+)/.exec(sr.indexOf(' · ') >= 0 ? sr.split(' · ')[1] : sr); return m ? m[1].replace(/\s*-\s*/, '–').replace(/\s+/g, '') : ''; }
+  function doseOf(r, bs) {
+    var rg = doseRange(r), base = logBase(bs);
+    if (!rg) return (r.series.split(' · ')[1] || r.series);
+    return rg + ' repeticiones' + ((PLAN.porLado || []).indexOf(base) >= 0 ? ' por lado' : '');
+  }
+  function regHtml(bs, i) {
+    var dk = key(dayDate(gd.day));
+    if (!gd.reg || gd.reg.i !== i) gd.reg = { i: i, r: '', w: '' };
+    var g = gd.reg, last = logLast(bs, dk), best = logBest(bs, dk), rg = doseRange(gd.r);
+    var info = last
+      ? '<p class="sub">Última vez: <b>' + esc(logTxt(last)) + '</b>' + (best && logBetter(best.w, best.r, last.w, last.r) ? ' · tu marca: <b>' + esc(logTxt(best)) + '</b>' : '') +
+        ' <button type="button" class="info rm" data-a="regsame">Repetir</button></p>'
+      : '<p class="sub">Si querés, anotá cuánto hiciste y la app te muestra cómo mejorás.</p>';
+    var wt = regKind(bs) === 'rp';
+    return '<div class="reg"><h3>Anotá tu serie <small>(opcional)</small></h3><div class="reg-row' + (wt ? '' : ' one') + '">' +
+      regCtl('r', 'Repeticiones', '', 1, g.r, (last && last.r) || rg, 'greg-') + (wt ? regCtl('w', 'Peso', 'kg', 0.5, g.w, last && last.w, 'greg-') : '') + '</div>' +
+      (wt ? '<p class="sub reg-hint">Si usás mancuernas o botellas, anotá el peso de cada una.</p>' : '') + info + '</div>';
+  }
+  function logChart(days) {
+    var a = days.slice(-10), useW = a.some(function (x) { return x.w > 0; });
+    var vals = a.map(function (x) { return useW ? x.w : x.r; }), mx = Math.max.apply(null, vals) || 1;
+    var W = 300, H = 96, bw = Math.min(26, (W - 10) / a.length - 6), gap = (W - 10 - bw * a.length) / Math.max(1, a.length), out = '';
+    a.forEach(function (x, k) {
+      var v = vals[k], h = Math.max(3, v / mx * 58), px = 5 + k * (bw + gap) + gap / 2;
+      out += '<rect x="' + px.toFixed(1) + '" y="' + (70 - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="4" class="lg-bar' + (k === a.length - 1 ? ' last' : '') + '"/>' +
+        '<text x="' + (px + bw / 2).toFixed(1) + '" y="' + (66 - h).toFixed(1) + '" text-anchor="middle" class="lg-v">' + (useW ? f1(v).replace(',0', '') : v) + '</text>' +
+        '<text x="' + (px + bw / 2).toFixed(1) + '" y="86" text-anchor="middle" class="lg-d">' + parse(x.d).getDate() + '/' + (parse(x.d).getMonth() + 1) + '</text>';
+    });
+    return '<figure class="lg-fig"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Evolución de ' + (useW ? 'peso' : 'repeticiones') + '">' + out + '</svg>' +
+      '<figcaption class="sub">' + (useW ? 'Peso (kg)' : 'Repeticiones') + ' · mejor serie de cada día</figcaption></figure>';
+  }
+  function fichaReg(k) {
+    if (holdOf(k)) {
+      var hb = db.rec.hold[baseName(k)] || db.rec.hold[k];
+      return hb ? '<h3>Tu registro</h3><p class="sub">Tu mejor tiempo: <b>' + hb + ' s</b></p>' : '';
+    }
+    if (!regKind(k)) return '';
+    var wt = regKind(k) === 'rp', days = logDays(k), best = logBest(k), last = days.length ? days[days.length - 1] : null;
+    var h = '<h3>Tu registro</h3>';
+    h += days.length
+      ? '<div class="reg-sum"><div><small>Tu marca</small><b>' + esc(logTxt(best)) + '</b></div><div><small>Última</small><b>' + esc(logTxt(last)) + '</b></div><div><small>Días</small><b>' + days.length + '</b></div></div>' + (days.length > 1 ? logChart(days) : '')
+      : '<p class="sub">Todavía no anotaste este ejercicio. Cargá cuánto hiciste y vas a ver tu evolución.</p>';
+    h += '<div class="reg-row' + (wt ? '' : ' one') + '">' + regCtl('r', 'Repeticiones', '', 1, '', last && last.r) + (wt ? regCtl('w', 'Peso', 'kg', 0.5, '', last && last.w) : '') + '</div>' +
+      '<div class="row"><button type="button" class="btn" data-a="fadd" data-f="' + esc(k) + '">Anotar hoy</button></div>';
+    return h;
+  }
+  function vMarcas() {
+    var names = Object.keys(db.log).map(function (n) { var d = logDays(n); return { n: n, last: d[d.length - 1], best: logBest(n), c: d.length }; })
+      .filter(function (x) { return x.last; }).sort(function (a, b) { return a.last.d < b.last.d ? 1 : -1; });
+    var rows = names.slice(0, 8).map(function (x) {
+      return '<li><button type="button" class="reg-li" data-a="ficha" data-f="' + esc(x.n) + '"><span><b>' + esc(x.n) + '</b><small>Última: ' + fShort(parse(x.last.d)) + ' · ' + esc(logTxt(x.last)) + '</small></span><span class="reg-best">' + esc(logTxt(x.best)) + '</span></button></li>';
+    }).join('');
+    return '<section class="card marcas"><h2>Tus marcas</h2>' +
+      (rows ? '<p class="sub">Tu mejor serie en cada ejercicio. Tocá uno para ver su evolución.</p><ul class="reg-list">' + rows + '</ul>' +
+        (names.length > 8 ? '<p class="sub">Y ' + (names.length - 8) + ' ejercicios más, en sus fichas.</p>' : '')
+        : '<p class="sub">Todavía no anotaste repeticiones ni pesos. Podés hacerlo durante el modo guiado o desde la ficha de cada ejercicio, y acá vas a ver cómo mejorás. Es opcional.</p>') +
+      '</section>';
+  }
+
   function openFicha(name) {
     var k = PLAN.alias[name] || name, f = PLAN.fichas[k];
     if (!f) { toast('Esta ficha todavía no está disponible.'); return; }
@@ -1116,6 +1351,7 @@
         (window.Anim && Anim.has(k) ? '<div class="an-box" data-anim="' + esc(k) + '"></div>' : '') +
         '<h3>Cómo se hace</h3><ol class="steps">' + li(f.pasos) + '</ol>' +
         '<h3>Errores comunes</h3><ul class="ul">' + li(f.errores) + '</ul>' +
+        fichaReg(k) +
         '<div class="vars"><div class="var easy"><b>Más fácil</b><span>' + esc(f.facil) + '</span></div>' +
         '<div class="var hard"><b>Más exigente</b><span>' + esc(f.dificil) + '</span></div></div>' +
         (f.nota ? '<p class="alt"><b>Ojo:</b> ' + esc(f.nota) + '</p>' : '') +
@@ -1623,9 +1859,31 @@
     while (j >= 0 && gd.steps[j].kind === 'rest') j--;
     gdGo(j);
   }
+  function regStep(f, d) {
+    var box = null, cur;
+    if (gd && gd.reg && ($('#sheet').hidden)) {
+      var st = gd.steps[gd.i], l = st ? logLast(stepBase(st), key(dayDate(gd.day))) : null;
+      cur = gd.reg[f] === '' ? (l ? l[f] : 0) : +gd.reg[f];
+      gd.reg[f] = Math.max(0, Math.round(((+cur || 0) + d) * 2) / 2);
+      if (f === 'r') gd.reg[f] = Math.round(gd.reg[f]);
+      gdRender();
+      return;
+    }
+    box = $('#reg-' + f, $('#sheet'));
+    if (box) {
+      cur = box.value === '' ? (+box.placeholder || 0) : +box.value;
+      var nv = Math.max(0, Math.round((cur + d) * 2) / 2);
+      box.value = f === 'r' ? Math.round(nv) : nv;
+    }
+  }
   function gdDone() {
     var s = gd.steps[gd.i], r = gd.r;
     if (!s || s.kind !== 'ex') return;
+    if (gd.reg && gd.reg.i === gd.i && regKind(stepBase(s))) {
+      var pr = logAdd(stepBase(s), gd.reg.w, gd.reg.r, key(dayDate(gd.day)));
+      if (pr) { gd.prs = gd.prs || []; var pn = logBase(stepBase(s)); if (gd.prs.indexOf(pn) < 0) gd.prs.push(pn); toast('¡Nueva marca personal en ' + pn + '!'); }
+      gd.reg = null;
+    }
     edit(gd.day, function (e) {
       if (s.opt) {
         if (s.last) { e.optx = e.optx || {}; e.optx[s.name] = true; }
@@ -1761,6 +2019,7 @@
         '<h2 class="g-title" style="text-align:center">¡Sesión completa!</h2><p class="sub" style="text-align:center">Ya quedó marcada en tu registro de hoy.</p>' +
         quote(gd.qf) +
         '<div class="wk-tiles"><div><b>' + gd.mins + '</b><small>minutos</small></div>' + t2 + '</div>' +
+        (gd.prs && gd.prs.length ? '<p class="g-ach"><b>Marcas nuevas:</b> ' + gd.prs.map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join(' ') + '</p>' : '') +
         (ui.achQ && ui.achQ.length ? '<p class="g-ach"><b>Logros nuevos:</b> ' + ui.achQ.map(function (id) { var a = achById(id); return '<span class="chip">' + a.e + ' ' + esc(a.n) + '</span>'; }).join(' ') + '</p>' : '') +
         '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="share" data-m="plan">Compartir mi avance</button>' +
         '<button type="button" class="btn" data-a="gclose">Cerrar</button></div></div>';
@@ -1778,7 +2037,7 @@
             : '<div class="row2"><button type="button" class="btn" data-a="gpause">' + (gd.run ? 'Pausar' : 'Seguir') + '</button></div>' +
               '<button type="button" class="g-big g-focus" data-a="gdone">Terminé</button>') + '</div></div>';
       } else {
-        var dose = hd ? 'Aguantá ' + gd.hsel + ' segundos' : (s.opt ? s.dose : (r.series.split(' · ')[1] || r.series));
+        var dose = hd ? 'Aguantá ' + gd.hsel + ' segundos' : (s.opt ? s.dose : doseOf(r, bs));
         var meta = s.opt
           ? '<span class="chip">Opcional</span>'
           : '<span class="chip">Vuelta ' + s.lap + ' de ' + gd.laps + '</span><span class="chip n">Ejercicio ' + (s.n + 1) + ' de ' + r.work.length + '</span>';
@@ -1786,7 +2045,7 @@
         body = '<div class="g-body t-' + r.type + '"><div class="g-meta">' + meta + '</div>' +
           '<h2 class="g-title">' + esc(x) + '</h2>' + (f ? '<p class="sub">' + esc(f.m) + '</p>' : '') +
           (window.Anim && Anim.has(fk) ? '<div class="an-box sm" data-anim="' + esc(fk) + '"></div>' : '') +
-          '<p class="g-dose">' + esc(dose) + '</p>' + q1 +
+          '<p class="g-dose">' + esc(dose) + '</p>' + q1 + (hd || !regKind(bs) ? '' : regHtml(bs, i)) +
           (hd ? '<h3>Tiempo</h3>' + gdChips(hd.opts, gd.hsel, 'hsecs', 's', ' s') : '') +
           (f ? '<ol class="steps">' + f.pasos.slice(0, 2).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ol>' +
             '<button type="button" class="btn" data-a="ficha" data-f="' + esc(bs) + '">Ver ficha completa</button>' : '') +
@@ -1847,6 +2106,11 @@
       sub = fShort(dayDate(1)) + ' al ' + fShort(dayDate(TOTAL));
       avg = st.avg;
       tiles = [[String(st.sess), 'sesiones hechas'], [String(st.streak), st.streak === 1 ? 'día seguido' : 'días seguidos'], [st.logged + '/' + TOTAL, 'días registrados']];
+      if (mode === 'month') {
+        var md = monthData();
+        title = 'Mis ' + TOTAL + ' días';
+        tiles = [[String(st.sess), 'sesiones hechas'], [String(md.c.maxStreak), 'mejor racha'], [md.medals + '/' + ACH.length, 'logros']];
+      }
       if (mode === 'body') {
         title = 'Cuidando mi salud';
         var wdl = bmWaistDelta();
@@ -1917,7 +2181,7 @@
       try { can = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [new File([blob], 'x.png', { type: 'image/png' })] })); } catch (e) { can = false; }
       sheet.setAttribute('aria-label', 'Imagen de tu progreso');
       sheet.innerHTML = '<div class="sheet-bg" data-a="close"></div><div class="sheet-card t-bici">' +
-        '<div class="sheet-head"><div><span class="chip">' + (mode === 'week' ? 'Semana ' + w : mode === 'body' ? 'Mi avance' : 'Todo el plan') + '</span><h2>Tu progreso</h2></div>' +
+        '<div class="sheet-head"><div><span class="chip">' + (mode === 'week' ? 'Semana ' + w : mode === 'body' ? 'Mi avance' : mode === 'month' ? 'Resumen de los ' + TOTAL + ' días' : 'Todo el plan') + '</span><h2>Tu progreso</h2></div>' +
         '<button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' +
         '<img class="share-img" src="' + shareUrl + '" alt="Imagen resumen de tu progreso en la rutina de 30 días">' +
         '<div class="row">' + (can ? '<button type="button" class="btn primary" data-a="sharenow">Compartir</button>' : '') +
@@ -1997,7 +2261,26 @@
       case 'gstart': gdBuild(); tm.rest = gd.rest; gd.t0 = Date.now(); gdGo(0); break;
       case 'glaps': gd.laps = +ds.n; gdRender(); break;
       case 'grest': gd.rest = +ds.s; gdRender(); break;
+      case 'b2goq': ui.b2q = 'go'; render(true); break;
+      case 'b2backq': ui.b2q = 'back'; render(true); break;
+      case 'b2cancel': ui.b2q = null; render(true); break;
+      case 'b2go': setBlock(2); toast('¡Bloque 2 activado!'); break;
+      case 'b2back': setBlock(1); toast('Volviste al Bloque 1.'); break;
+      case 'remlater': ui.remOff = true; render(true); break;
       case 'gdone': gdDone(); break;
+      case 'regstep': regStep(ds.f, +ds.s); break;
+      case 'regsame': (function () {
+        var st = gd && gd.steps[gd.i]; if (!st || !gd.reg) return;
+        var l = logLast(stepBase(st), key(dayDate(gd.day))); if (!l) return;
+        gd.reg.r = l.r || ''; gd.reg.w = l.w || ''; gdRender();
+      })(); break;
+      case 'fadd': (function () {
+        var r = $('#reg-r', $('#sheet')), w = $('#reg-w', $('#sheet'));
+        var pr = logAdd(ds.f, w ? w.value : 0, r ? r.value : 0, key(new Date()));
+        if (pr === null) { toast('Cargá repeticiones o peso para anotar.'); return; }
+        toast(pr ? '¡Nueva marca personal!' : 'Anotado.'); achCheck();
+        openFicha(ds.f); render(true);
+      })(); break;
       case 'gskip': gdGo(gd.i + 1); break;
       case 'gprev': gdPrev(); break;
       case 'gpause': gdPause(); break;
@@ -2066,6 +2349,7 @@
   });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'notes') edit(ui.day, function (e) { e.notes = ev.target.value; });
+    else if (ev.target.dataset && ev.target.dataset.reg && gd && gd.reg) gd.reg[ev.target.dataset.reg] = ev.target.value;
     else if (ev.target.dataset && ev.target.dataset.bm) bmInput(ev.target, false);
   });
   document.addEventListener('change', function (ev) {
@@ -2080,6 +2364,8 @@
       db.reminder.time = ev.target.value; save();
     } else if (ev.target.id === 'rrest') {
       db.reminder.rest = ev.target.checked; save();
+    } else if (ev.target.id === 'rapp') {
+      db.reminder.app = ev.target.checked; save();
     }
   });
   document.addEventListener('keydown', function (ev) {

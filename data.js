@@ -468,3 +468,77 @@ PLAN.frases = {
     'Aguantá con atención, no con tensión. Si la postura se rompe, frená: la calidad es parte de la fuerza.'
   ]
 };
+
+/* Qué se puede anotar en cada ejercicio: repeticiones y peso (mancuernas, botellas u otro elemento),
+   solo repeticiones, o nada (tiempos, movilidad y ciclismo no se anotan así). */
+PLAN.registro = {
+  peso: ['Remo con mancuerna', 'Peso muerto rumano liviano', 'Press de hombros liviano', 'Press de pecho en el suelo', 'Curl de bíceps liviano', 'Elevación lateral liviana'],
+  reps: ['Sentadilla a silla', 'Flexiones inclinadas', 'Puente de glúteos', 'Zancada asistida', 'Bird-dog', 'Sentadilla sin carga', 'Elevación de cadera', 'Dead bug', 'Superman', 'Elevación de talones']
+};
+/* Ejercicios que se hacen de a un lado por vez: la sugerencia aclara "por lado". */
+PLAN.porLado = ['Remo con mancuerna', 'Zancada asistida', 'Bird-dog'];
+
+/* ---------- Bloque 2: ejercicios nuevos y rutina del nivel siguiente ---------- */
+PLAN.fichas['Sentadilla con pausa'] = {
+  t: 'fuerza', m: 'Piernas y glúteos',
+  pasos: ['Parate con los pies al ancho de los hombros y las puntas apenas hacia afuera.', 'Bajá controlado, llevando la cadera hacia atrás, hasta donde te sientas cómodo y firme.', 'Quedate abajo unos 2 segundos, sin relajar del todo el cuerpo.', 'Empujá el piso con todo el pie para subir y exhalá al subir.'],
+  errores: ['Rebotar abajo en lugar de pausar.', 'Rodillas que se van hacia adentro.', 'Talones que se despegan del piso.', 'Redondear la espalda.'],
+  facil: 'Pausá solo 1 segundo o bajá menos profundo.', dificil: 'Pausá 3 segundos o sostené una mancuerna liviana contra el pecho.',
+  frena: 'Si sentís dolor en las rodillas, bajá menos.'
+};
+PLAN.fichas['Zancada con pausa'] = {
+  t: 'fuerza', m: 'Piernas y glúteos',
+  pasos: ['Parate al lado de una pared o una silla firme para apoyar una mano si lo necesitás.', 'Da un paso largo hacia atrás con una pierna.', 'Bajá la rodilla de atrás hacia el piso, controlado, con el torso erguido.', 'Pausá unos 2 segundos abajo y empujá con la pierna de adelante para volver.', 'Repetí y después cambiá de pierna.'],
+  errores: ['Que la rodilla de adelante se vaya hacia adentro.', 'Inclinar mucho el torso hacia adelante.', 'Dar un paso demasiado corto o demasiado largo.', 'Caer de golpe sobre la rodilla de atrás.'],
+  facil: 'Apoyá la mano y bajá menos, sin pausa larga.', dificil: 'Soltá el apoyo o sostené una mancuerna liviana en cada mano.',
+  frena: 'Si notás dolor en la rodilla de adelante, acortá el recorrido.'
+};
+PLAN.fichas['Bird-dog con pausa'] = {
+  t: 'fuerza', m: 'Core y espalda',
+  pasos: ['Ponete en cuatro apoyos: manos bajo los hombros y rodillas bajo la cadera.', 'Estirá a la vez un brazo y la pierna contraria, sin arquear la espalda.', 'Sostené unos 2 segundos con el cuerpo en línea y la cadera quieta.', 'Volvé despacio y cambiá de lado.'],
+  errores: ['Girar o inclinar la cadera.', 'Arquear la zona lumbar.', 'Subir la pierna más de lo que permite la espalda.', 'Moverse rápido y sin control.'],
+  facil: 'Estirá solo un brazo o solo una pierna por vez.', dificil: 'Pausá 3 a 4 segundos o acercá codo y rodilla antes de volver a estirar.',
+  frena: 'Si sentís dolor lumbar o en las muñecas, hacé la versión fácil.'
+};
+PLAN.fichas['Flexiones con superficie baja'] = {
+  t: 'fuerza', m: 'Pecho, hombros y tríceps',
+  pasos: ['Apoyá las manos en una superficie firme y más baja que antes, como el asiento de una silla estable o un escalón.', 'Poné el cuerpo en línea recta, desde la cabeza hasta los talones.', 'Bajá el pecho con control, con los codos a unos 45 grados del cuerpo.', 'Empujá para volver arriba sin trabar los codos.'],
+  errores: ['Dejar caer la cadera o subirla de más.', 'Abrir los codos hacia los costados.', 'Apoyarte en una superficie que se mueva.', 'Bajar con la cabeza adelantada.'],
+  facil: 'Volvé a la superficie más alta o apoyá las rodillas.', dificil: 'Bajá más la superficie, hasta llegar a hacerlas en el piso.',
+  frena: 'Si sentís dolor en los hombros o las muñecas, usá una superficie más alta.'
+};
+PLAN.fichas['Puente con una pierna'] = {
+  t: 'fuerza', m: 'Glúteos y parte posterior',
+  pasos: ['Acostate boca arriba, con las rodillas flexionadas y los pies apoyados.', 'Estirá una pierna hacia adelante, manteniendo los muslos a la misma altura.', 'Empujá con el pie que queda apoyado y subí la cadera sin arquear la espalda.', 'Bajá despacio y repetí; después cambiá de pierna.'],
+  errores: ['Que la cadera se incline hacia un lado.', 'Arquear la zona lumbar al subir.', 'Empujar con la punta del pie en vez del talón.', 'Hacerlo rápido y sin control.'],
+  facil: 'Volvé al puente con las dos piernas o hacé una pausa corta con la pierna apenas despegada.', dificil: 'Sostené arriba 2 a 3 segundos con la pierna estirada.',
+  frena: 'Si sentís calambre o dolor en la parte de atrás del muslo, volvé a la versión de dos piernas.'
+};
+PLAN.fichas['Peso muerto a una pierna'] = {
+  t: 'fuerza', m: 'Glúteos y parte posterior',
+  pasos: ['Parate cerca de una pared o una silla firme para apoyar una mano, con los pies al ancho de la cadera.', 'Pasá el peso a una pierna, con la rodilla apenas flexionada.', 'Llevá la otra pierna hacia atrás y bajá el torso a la vez, con la espalda recta.', 'Volvé a la posición inicial apretando el glúteo de la pierna de apoyo.', 'Terminá todas las repeticiones y cambiá de lado.'],
+  errores: ['Redondear la espalda.', 'Abrir la cadera hacia un costado.', 'Bajar más de lo que permite tu equilibrio.', 'Trabar la rodilla de apoyo.'],
+  facil: 'Mantené el apoyo de la mano y tocá el piso con la punta del pie de atrás.', dificil: 'Soltá el apoyo o sostené una mancuerna liviana.',
+  nota: 'Siempre empezá sin peso y con apoyo cerca.',
+  frena: 'Si perdés el equilibrio con frecuencia, volvé al peso muerto de dos piernas.'
+};
+
+PLAN.porLado.push('Peso muerto a una pierna', 'Zancada con pausa', 'Bird-dog con pausa');
+PLAN.registro.reps.push('Sentadilla con pausa', 'Zancada con pausa', 'Bird-dog con pausa', 'Flexiones con superficie baja', 'Puente con una pierna', 'Peso muerto a una pierna');
+
+PLAN.rutina2 = JSON.parse(JSON.stringify(PLAN.rutina));
+PLAN.rutina2[1] = Object.assign({}, PLAN.rutina[1], {
+  name: 'Fuerza A · cuerpo completo', mins: 35,
+  work: ['Sentadilla con pausa', 'Flexiones con superficie baja', 'Remo con mancuerna', 'Puente con una pierna', 'Plancha'],
+  series: '3 vueltas · 8–12 repeticiones (plancha 20–45 s)'
+});
+PLAN.rutina2[3] = Object.assign({}, PLAN.rutina[3], {
+  name: 'Fuerza B · cuerpo completo', mins: 35,
+  work: ['Peso muerto a una pierna', 'Press de hombros liviano', 'Remo', 'Zancada con pausa', 'Bird-dog con pausa'],
+  series: '3 vueltas · 8–10 por lado cuando corresponda'
+});
+PLAN.rutina2[5] = Object.assign({}, PLAN.rutina[5], {
+  name: 'Fuerza C · cuerpo completo', mins: 35,
+  work: ['Sentadilla con pausa', 'Press de pecho en el suelo', 'Remo', 'Puente con una pierna', 'Dead bug'],
+  series: '3 vueltas · 8–12 repeticiones'
+});
