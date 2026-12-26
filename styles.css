@@ -473,3 +473,455 @@ details.more[open] summary::after{content:'–'}
 .ach-pop .row{justify-content:center}
 .g-ach{text-align:center}
 .legend2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+
+
+/* ==========================================
+   EXERCISE-30-DAY
+   V6 — Pulido visual general
+   Mantiene la estructura y funciones actuales
+   ========================================== */
+
+/* 1. Ajustes generales */
+
+:root {
+  --r: 20px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  letter-spacing: -0.01em;
+}
+
+#view {
+  width: 100%;
+  max-width: 720px;
+  gap: 16px;
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-bottom: 32px;
+}
+
+/* 2. Cabecera */
+
+.hero {
+  padding: calc(20px + env(safe-area-inset-top)) 18px 22px;
+  border-radius: 0 0 26px 26px;
+  gap: 16px;
+}
+
+.hero h1 {
+  font-size: clamp(1.25rem, 5vw, 1.65rem);
+  letter-spacing: -0.035em;
+}
+
+.hero-day b {
+  font-size: 2.7rem;
+}
+
+.ico {
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(255,255,255,.16);
+}
+
+/* 3. Tarjetas */
+
+.card {
+  padding: 18px;
+  border-radius: 20px;
+  box-shadow: 0 2px 5px rgba(15,42,61,.035),
+              0 8px 24px rgba(15,42,61,.045);
+}
+
+.card > h2 {
+  font-size: 1.12rem;
+  letter-spacing: -0.025em;
+  margin-bottom: 7px;
+}
+
+.card h3 {
+  letter-spacing: .025em;
+}
+
+.sub,
+.foot {
+  line-height: 1.55;
+}
+
+/* 4. Entrenamientos */
+
+.session {
+  border-left-width: 5px;
+  padding: 20px 18px;
+}
+
+.session h2 {
+  font-size: 1.35rem;
+  letter-spacing: -.035em;
+  margin-top: 10px;
+}
+
+.chip {
+  padding: 5px 12px;
+  font-size: .78rem;
+}
+
+.pills {
+  gap: 8px;
+}
+
+.pill {
+  padding: 6px 12px;
+  font-size: .82rem;
+}
+
+.exrow {
+  gap: 12px;
+}
+
+.exrow label {
+  min-height: 52px;
+}
+
+.info {
+  border-radius: 12px;
+  padding: 0 13px;
+}
+
+/* 5. Botones e interacciones */
+
+.btn {
+  min-height: 48px;
+  padding: 0 17px;
+  border-radius: 13px;
+  font-weight: 700;
+}
+
+.btn.primary {
+  box-shadow: 0 4px 12px
+    color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.go {
+  min-height: 54px;
+  border-radius: 15px;
+}
+
+.seg {
+  gap: 8px;
+}
+
+.seg-b {
+  min-height: 46px;
+  border-radius: 13px;
+  font-size: .9rem;
+}
+
+.dchip {
+  min-height: 48px;
+  border-radius: 13px;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  opacity: .42;
+}
+
+/* 6. Alimentación */
+
+.meal {
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 12px;
+  padding: 13px 0;
+  line-height: 1.5;
+}
+
+.meal span:first-child {
+  font-size: .78rem;
+  letter-spacing: .045em;
+}
+
+.alt {
+  padding: 13px 14px;
+  border-radius: 14px;
+  line-height: 1.5;
+}
+
+/* 7. Rutina semanal */
+
+details.day {
+  border-radius: 18px;
+  overflow: hidden;
+  border-left-width: 5px;
+}
+
+details.day summary {
+  min-height: 66px;
+  padding: 15px 17px;
+}
+
+details.day .body {
+  padding: 0 17px 18px;
+  line-height: 1.55;
+}
+
+details.day[open] {
+  box-shadow: 0 4px 16px rgba(15,42,61,.045);
+}
+
+/* 8. Progreso y estadísticas */
+
+.tiles {
+  gap: 12px;
+}
+
+.tile {
+  border-radius: 17px;
+  padding: 16px;
+}
+
+.tile b {
+  font-size: 2.1rem;
+  letter-spacing: -.045em;
+}
+
+.grid30 {
+  gap: 9px;
+}
+
+.cell {
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.wk-tiles {
+  gap: 10px;
+}
+
+.wk-tiles > div {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 7px;
+}
+
+.wk-chart,
+.sl-chart {
+  max-width: 100%;
+}
+
+/* 9. Formularios y controles */
+
+input[type="date"],
+input[type="time"],
+textarea,
+.bm-in input[type="number"] {
+  border-radius: 13px;
+  padding: 12px;
+}
+
+textarea {
+  line-height: 1.5;
+}
+
+.field {
+  gap: 8px;
+}
+
+.check {
+  min-height: 52px;
+}
+
+/* 10. Cronómetro */
+
+.timer {
+  border-radius: 20px;
+}
+
+.tm-time {
+  font-size: clamp(3rem, 12vw, 4rem);
+  letter-spacing: -.06em;
+}
+
+.bar,
+.g-prog {
+  height: 9px;
+  border-radius: 20px;
+}
+
+/* 11. Modo guiado */
+
+.guide {
+  padding-left: 18px;
+  padding-right: 18px;
+}
+
+.g-wrap {
+  max-width: 600px;
+  gap: 15px;
+}
+
+.g-body {
+  border-radius: 24px;
+  padding: 22px 20px;
+}
+
+.g-title {
+  letter-spacing: -.04em;
+}
+
+.g-big {
+  min-height: 66px;
+  border-radius: 17px;
+}
+
+/* 12. Ventanas y fichas */
+
+.sheet-card {
+  max-width: 600px;
+  border-radius: 25px 25px 0 0;
+  padding: 22px 18px
+    calc(26px + env(safe-area-inset-bottom));
+}
+
+.ico2 {
+  width: 46px;
+  height: 46px;
+}
+
+/* 13. Navegación inferior */
+
+.tabs {
+  max-width: 720px;
+  min-height: 70px;
+  border-radius: 20px 20px 0 0;
+  padding-top: 5px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tab {
+  min-height: 64px;
+  gap: 4px;
+  font-size: .78rem;
+}
+
+.tab svg {
+  width: 25px;
+  height: 25px;
+}
+
+.tab.on {
+  font-weight: 800;
+}
+
+/* 14. Notificaciones */
+
+#toast {
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 25px rgba(0,0,0,.16);
+  border-radius: 15px;
+  font-weight: 600;
+}
+
+/* 15. Pantallas pequeñas */
+
+@media (max-width: 420px) {
+  #view {
+    padding-left: 13px;
+    padding-right: 13px;
+    gap: 13px;
+  }
+
+  .card {
+    padding: 15px;
+  }
+
+  .hero {
+    margin-left: -13px;
+    margin-right: -13px;
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+
+  .meal {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .grid30 {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 7px;
+  }
+
+  .tiles {
+    gap: 8px;
+  }
+
+  .tile {
+    padding: 12px;
+  }
+
+  .tile b {
+    font-size: 1.8rem;
+  }
+
+  .tabs {
+    border-radius: 17px 17px 0 0;
+  }
+}
+
+/* 16. Pantallas medianas y grandes */
+
+@media (min-width: 760px) {
+  #view {
+    padding-left: 20px;
+    padding-right: 20px;
+    gap: 18px;
+  }
+
+  .hero {
+    border-radius: 0 0 28px 28px;
+  }
+
+  .card {
+    padding: 21px;
+  }
+
+  .session {
+    padding: 23px;
+  }
+}
+
+/* 17. Accesibilidad */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (hover: hover) {
+  .btn:hover,
+  .info:hover,
+  .dchip:hover,
+  .mode:hover {
+    border-color: var(--accent);
+  }
+
+  .card {
+    transition: box-shadow .2s ease;
+  }
+}
+
