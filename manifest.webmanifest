@@ -1,18 +1,37 @@
 {
-  "name": "Mi rutina equilibrada",
-  "short_name": "Rutina 30",
+  "name": "Exercise-30-day",
+  "short_name": "Exercise 30",
   "description": "Plan de 30 días de fuerza, ciclismo, comidas y hábitos, con registro diario y progreso.",
   "lang": "es",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#EDF3F6",
-  "theme_color": "#0F2A3D",
-  "categories": ["health", "fitness", "lifestyle"],
+  "background_color": "#F6F8F9",
+  "theme_color": "#0B6E67",
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

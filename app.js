@@ -689,9 +689,18 @@
         '<div class="row"><button type="button" class="btn" data-a="bmcancel">Entendido</button></div>';
     } else {
       body = '<p class="sub">Calculá tu IMC y la relación cintura-altura con un medidor interactivo, y seguí tu evolución. Es una referencia, no un diagnóstico, y los datos quedan solo en tu celular.</p>' +
-        '<div class="row"><button type="button" class="btn primary go" data-a="bmon">Activar medidas</button></div>';
+        '<div class="bm-info-grid">' +
+          '<div><b>Qué aporta</b><p>Puede formar parte de una evaluación general cuando se interpreta con el contexto adecuado.</p></div>' +
+          '<div><b>Qué no muestra</b><p>No distingue músculo de grasa, no describe la distribución corporal y no mide por sí solo la condición física.</p></div>' +
+        '</div>' +
+        '<details class="more"><summary>¿Cómo se calcula?</summary><div class="body">' +
+          '<p>En adultos, la fórmula matemática es peso en kilogramos dividido por la altura en metros al cuadrado.</p>' +
+          '<p>Los rangos habituales para adultos no deben aplicarse directamente a niños y adolescentes. Durante el crecimiento, la interpretación requiere referencias específicas por edad y sexo y orientación profesional.</p>' +
+        '</div></details>' +
+        '<p class="bm-habit">Para observar tu actividad, esta aplicación prioriza hábitos, descanso, constancia y bienestar. Las medidas son opcionales y nunca se usan como objetivo.</p>' +
+        '<div class="row"><button type="button" class="btn primary go" data-a="bmon">Activar medidas (opcional)</button></div>';
     }
-    return '<section class="card bm"><div class="bm-teaser">' + gaugeSvg(21.7, false) + '</div><h2>Medidas <span class="chip" style="--cs:var(--sun-soft);--ct:var(--sun-t)">Opcional</span></h2>' + body + '</section>';
+    return '<section class="card bm bm-info"><div class="bm-teaser">' + gaugeSvg(21.7, false) + '</div><h2>Medidas <span class="chip" style="--cs:var(--sun-soft);--ct:var(--sun-t)">Opcional</span></h2>' + body + '</section>';
   }
 
   function vMedidas() {
@@ -1007,7 +1016,7 @@
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     var v = $('#view'), animate = anim == null ? !keepScroll : anim;
-    v.className = animate ? 'anim' : '';
+    v.className = (animate ? 'anim ' : '') + 'view-' + ui.tab;
     v.innerHTML = VIEWS[ui.tab]();
     ui.pop = null; ui.celebrate = false;
     window.scrollTo(0, keepScroll ? y : 0);
