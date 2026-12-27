@@ -8,7 +8,19 @@
   var GROUND = 118;
 
   function rad(d) { return d * Math.PI / 180; }
-  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  /* Ease suave con leve overshoot al final (sensación de “golpe” deportivo). */
+  function ease(t) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    /* ease-in-out clásico */
+    var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    /* overshoot suave solo cerca del final del movimiento */
+    if (t > 0.88) {
+      var o = (t - 0.88) / 0.12;
+      e = e + 0.035 * Math.sin(o * Math.PI);
+    }
+    return e;
+  }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function lp(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; }
 
@@ -297,19 +309,48 @@
     addNote(host, spec);
     draw(f, spec.A);
     var h = spec.hold || [600, 600], mv = spec.move || 1400, cyc = h[0] + mv + h[1] + mv, t0 = null;
+    var wasEffort = false, vis = true, running = false, lastK = -1;
+    /* Solo se anima lo que se ve: fuera de pantalla o con la app en segundo plano el bucle se frena. */
     function frame(ts) {
-      if (!host.isConnected) return;
+      running = false;
+      if (!host.isConnected) { if (io) io.disconnect(); return; }
+      if (!vis || document.hidden) return;
       if (t0 === null) t0 = ts;
       var t = (ts - t0) % cyc, k;
       if (t < h[0]) k = 0;
       else if (t < h[0] + mv) k = ease((t - h[0]) / mv);
       else if (t < h[0] + mv + h[1]) k = 1;
       else k = 1 - ease((t - h[0] - mv - h[1]) / mv);
-      draw(f, mix(spec.A, spec.B, k));
+      /* En las pausas la figura no cambia: no hace falta redibujarla. */
+      if (Math.abs(k - lastK) > 0.0004) {
+        draw(f, mix(spec.A, spec.B, k));
+        lastK = k;
+        /* Fase de esfuerzo (cerca de la pose B): glow + leve escala */
+        var effort = k > 0.72;
+        if (effort !== wasEffort) {
+          host.classList.toggle('effort', effort);
+          wasEffort = effort;
+        }
+      }
+      running = true;
       requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    function wake() {
+      if (!running && vis && !document.hidden && host.isConnected) { running = true; requestAnimationFrame(frame); }
+    }
+    var io = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(function (en) { vis = en[en.length - 1].isIntersecting; if (vis) wake(); }, { rootMargin: '80px' });
+      io.observe(host);
+    }
+    WAKERS.push({ host: host, fn: wake });
+    wake();
   }
+  var WAKERS = [];
+  document.addEventListener('visibilitychange', function () {
+    WAKERS = WAKERS.filter(function (w) { return w.host.isConnected; });
+    WAKERS.forEach(function (w) { w.fn(); });
+  });
 
   window.Anim = {
     has: function (n) { return !!SPECS[n]; },

@@ -1333,3 +1333,319 @@ textarea {
 .remind b{color:var(--sun-t)}
 .remind .row{margin-top:10px}
 .cierre .reg-sum{margin:12px 0}
+
+/* ==========================================================
+   EXERCISE-30-DAY · V8
+   Premium glassmorphism + deportivo/bold
+   ========================================================== */
+
+:root {
+  --glass: color-mix(in srgb, var(--surface) 74%, transparent);
+  --glass-border: color-mix(in srgb, var(--line) 65%, transparent);
+  --shadow-sm: 0 2px 8px rgba(15, 42, 61, .06);
+  --shadow-md: 0 8px 28px rgba(15, 42, 61, .10), 0 2px 6px rgba(15, 42, 61, .04);
+  --shadow-lg: 0 16px 42px rgba(15, 42, 61, .14);
+  --r: 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass: color-mix(in srgb, var(--surface) 78%, transparent);
+    --glass-border: color-mix(in srgb, var(--line) 55%, transparent);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, .22);
+    --shadow-md: 0 10px 32px rgba(0, 0, 0, .32), 0 2px 8px rgba(0, 0, 0, .18);
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, .42);
+  }
+}
+:root[data-theme="dark"] {
+  --glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --glass-border: color-mix(in srgb, var(--line) 55%, transparent);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, .22);
+  --shadow-md: 0 10px 32px rgba(0, 0, 0, .32), 0 2px 8px rgba(0, 0, 0, .18);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, .42);
+}
+
+/* ---- Cards: glass + elevación ---- */
+.card {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform .2s ease, box-shadow .25s ease, border-color .2s ease;
+}
+.card:active {
+  transform: scale(.985);
+}
+
+/* Sesiones: borde grueso + glow lateral (deportivo) */
+.session {
+  border-left: 7px solid var(--c);
+  box-shadow: var(--shadow-md), -5px 0 22px color-mix(in srgb, var(--c) 24%, transparent);
+}
+
+/* ---- Hero más saturado y con profundidad ---- */
+.hero {
+  background: linear-gradient(
+    145deg,
+    var(--hero-a) 0%,
+    var(--hero-b) 52%,
+    color-mix(in srgb, var(--hero-b) 68%, #1a9e8f) 100%
+  );
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--hero-a) 28%, transparent);
+}
+.hero-day b {
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .22);
+  letter-spacing: -0.02em;
+}
+
+/* ---- Tabs: glass fuerte + indicador con glow ---- */
+.tabs {
+  border-radius: 24px 24px 0 0;
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  border-top: 1px solid var(--glass-border);
+  box-shadow: 0 -12px 36px rgba(15, 42, 61, .12);
+}
+.tab.on {
+  color: var(--accent);
+}
+.tab.on::before {
+  height: 4px;
+  border-radius: 0 0 6px 6px;
+  background: var(--accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.tab.on svg {
+  transform: translateY(-3px) scale(1.18);
+  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+
+/* ---- Botones primary / GO: gradiente + sombra de color ---- */
+.btn.primary,
+.go {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #00c4b0));
+  border: none;
+  color: var(--on-accent);
+  font-weight: 750;
+  letter-spacing: .01em;
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.btn.primary:active,
+.go:active {
+  transform: scale(.96);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.seg-b.on.yes {
+  background: linear-gradient(135deg, var(--accent), #00b8a5);
+  border-color: transparent;
+  color: var(--on-accent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+/* ---- Entradas más marcadas ---- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.anim > * {
+  animation: rise .48s cubic-bezier(.2, .85, .25, 1) both;
+}
+.anim > :nth-child(2) { animation-delay: .05s; }
+.anim > :nth-child(3) { animation-delay: .1s; }
+.anim > :nth-child(4) { animation-delay: .15s; }
+.anim > :nth-child(5) { animation-delay: .2s; }
+.anim > :nth-child(6) { animation-delay: .25s; }
+.anim > :nth-child(7) { animation-delay: .3s; }
+.anim > :nth-child(n+8) { animation-delay: .34s; }
+
+/* Anillo de progreso más elástico */
+@keyframes ringIn {
+  from { stroke-dashoffset: var(--c); }
+  72%  { stroke-dashoffset: calc(var(--c) * 0.06); }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* ---- Sheets y modo guiado: glass intenso ---- */
+.sheet-card,
+.g-body {
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-lg);
+}
+.sheet-bg {
+  background: rgba(8, 20, 30, .62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+/* ---- Toast más vivo ---- */
+#toast {
+  transform: translate(-50%, 16px) scale(.94);
+  transition: opacity .25s ease, transform .32s cubic-bezier(.2, 1.2, .3, 1);
+  box-shadow: var(--shadow-md);
+  border-radius: 14px;
+  font-weight: 650;
+}
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+/* ---- Grid 30 días más táctil ---- */
+.cell {
+  transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+  box-shadow: var(--shadow-sm);
+}
+.cell:active {
+  transform: scale(.92);
+}
+.cell.hi {
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.cell.now {
+  outline: 3px solid var(--coral);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--coral) 28%, transparent),
+              0 4px 14px color-mix(in srgb, var(--coral) 22%, transparent);
+}
+
+/* ---- Tiles de progreso ---- */
+.tile {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ---- Figuras SVG: caja glass + fase de esfuerzo ---- */
+.an-box {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: box-shadow .35s ease, border-color .35s ease, background .35s ease;
+}
+.an-box.effort {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: var(--shadow-md), 0 0 28px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.an-box.effort .an-torso {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent));
+  transition: filter .25s ease;
+}
+.an-box svg {
+  transition: transform .35s cubic-bezier(.34, 1.4, .5, 1);
+}
+.an-box.effort svg {
+  transform: scale(1.03);
+}
+.an-limb {
+  transition: stroke .2s ease;
+}
+.an-box.effort .an-limb {
+  stroke: color-mix(in srgb, var(--ink) 85%, var(--accent));
+}
+
+/* Confetti un poco más presente */
+.confetti i {
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+/* Logros: burst más marcado (ya usa pop; reforzamos) */
+.ach-burst {
+  animation: pop .7s cubic-bezier(.34, 1.56, .64, 1) both;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .15));
+}
+
+/* Chip y pills con un poco más de presencia */
+.chip {
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--ct, var(--accent)) 12%, transparent);
+}
+
+/* Botones genéricos: feedback más claro */
+.btn,
+.seg-b,
+.dchip,
+.mode,
+.info,
+.g-big,
+.ico,
+.ico2 {
+  transition: transform .14s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+@media (hover: hover) {
+  .card:hover {
+    box-shadow: var(--shadow-lg);
+  }
+  .btn.primary:hover,
+  .go:hover {
+    box-shadow: 0 8px 26px color-mix(in srgb, var(--accent) 48%, transparent);
+  }
+}
+
+/* ==========================================================
+   OPTIMIZACIÓN DE RENDIMIENTO
+   Mismo aspecto, menos trabajo para el celular.
+   ========================================================== */
+
+/* El desenfoque de fondo solo se nota sobre contenido que se mueve detrás (barra inferior, hojas y capas).
+   En tarjetas, mosaicos y figuras el fondo es liso, así que se ve igual y cuesta mucho menos al desplazar. */
+.card, .tile, .an-box {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.card { background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 6px 20px rgba(15, 42, 61, .09), 0 1px 3px rgba(15, 42, 61, .05); }
+.session { box-shadow: 0 6px 20px rgba(15, 42, 61, .09), -4px 0 16px color-mix(in srgb, var(--c) 22%, transparent); }
+:root[data-theme="dark"] .card { box-shadow: 0 8px 24px rgba(0, 0, 0, .28), 0 1px 3px rgba(0, 0, 0, .16); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card { box-shadow: 0 8px 24px rgba(0, 0, 0, .28), 0 1px 3px rgba(0, 0, 0, .16); }
+}
+.tabs { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+/* Las tarjetas se vuelven a calcular por separado, no toda la página. */
+.card, .tile { contain: layout style; }
+
+/* Figuras: el brillo del esfuerzo pasa de redibujar sombras y filtros a cambiar solo una opacidad. */
+.an-box { position: relative; transition: border-color .35s ease; }
+.an-box.effort { box-shadow: var(--shadow-sm); }
+.an-box::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 24%, transparent);
+  opacity: 0; transition: opacity .35s ease;
+}
+.an-box.effort::after { opacity: 1; }
+.an-box.effort .an-torso { filter: none; }
+.an-limb { transition: none; }
+.an-box svg { will-change: transform; }
+
+/* Entrada de pantallas: solo opacidad y movimiento, sin sombras animadas. */
+.anim > * { will-change: transform, opacity; }
+.anim > *:nth-child(n+9) { animation-delay: .34s; }
+
+/* Equipos modestos (poca memoria o pocos núcleos): se simplifican los efectos más costosos, manteniendo colores, figuras y animaciones. */
+.lite .tabs, .lite .sheet-card, .lite .g-body {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--surface);
+}
+.lite .sheet-bg { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lite .card { box-shadow: 0 3px 10px rgba(15, 42, 61, .08); }
+.lite .an-box::after { display: none; }
+.lite .an-box.effort { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.lite .confetti i { will-change: auto; }
