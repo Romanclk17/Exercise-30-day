@@ -1649,3 +1649,16 @@ textarea {
 .lite .an-box::after { display: none; }
 .lite .an-box.effort { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .lite .confetti i { will-change: auto; }
+
+/* ---------- Tiempo de sesión y resumen del día ---------- */
+.dur-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin:12px 0 4px}
+.dur-row label{flex:1 1 auto}
+.dur-row label{font-weight:650;font-size:.92rem}
+.dur-row .reg-in{width:150px}
+.dur-row .reg-in input{height:38px}
+.resumen-dia h3{margin:14px 0 6px}
+.resumen-dia .pills{display:flex;flex-wrap:wrap;gap:6px}
+.resumen-dia .hb-yes{background:var(--accent-soft,rgba(31,190,170,.16));color:var(--accent)}
+.resumen-dia .hb-part{background:var(--sun-soft);color:var(--sun-t)}
+.resumen-dia .hb-no{opacity:.65}
+.tiempo .reg-sum{margin:10px 0}

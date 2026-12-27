@@ -213,7 +213,7 @@
     var k = key(dayDate(i)), e = db.days[k] || {};
     fn(e);
     var empty = !e.move && !HAB.some(function (h) { return !!e[h[0]]; }) &&
-      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length) && e.sleep == null && !e.nrg;
+      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length) && e.sleep == null && !e.nrg && !e.dur;
     if (empty) delete db.days[k]; else db.days[k] = e;
     save();
     achCheck();
@@ -329,6 +329,7 @@
         (pills ? '<div class="pills">' + pills + '</div>' : '') +
         (r.type !== 'descanso' ? '<div class="row"><button type="button" class="btn primary go" data-a="gopen">Empezar sesión guiada</button></div>' : '') +
         vMoveRow(i) +
+        (r.type !== 'descanso' ? vDur(i, r, e) : '') +
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
@@ -337,6 +338,7 @@
       vTimer(r, e) +
 
       vSleep(e) +
+      vResumenDia(i, r, e) +
 
       '<section class="card"><h2>Hábitos del día</h2>' +
         '<p class="sub">Marcá cómo estuvo cada uno. El círculo de arriba se calcula solo.</p>' +
@@ -417,6 +419,74 @@
 
   /* ---------- Sueño y energía ---------- */
   var FACES = ['😴', '🙁', '😐', '🙂', '😄'], FNAME = ['Muy baja', 'Baja', 'Normal', 'Buena', 'Muy buena'];
+
+  /* ---------- Tiempo y estadísticas por día ---------- */
+  function fMin(m) {
+    m = Math.round(+m || 0);
+    if (m < 60) return m + ' min';
+    var h = Math.floor(m / 60), r = m % 60;
+    return h + ' h' + (r ? ' ' + r + ' min' : '');
+  }
+  function vDur(i, r, e) {
+    return '<div class="dur-row"><label for="dur">⏱ Tiempo de la sesión</label>' +
+      '<div class="reg-in"><button type="button" class="ico2" data-a="durstep" data-s="-5" aria-label="5 minutos menos">−</button>' +
+      '<input type="number" id="dur" inputmode="numeric" min="0" max="600" step="1" value="' + (e && e.dur ? esc(String(e.dur)) : '') + '" placeholder="' + (r.mins || 30) + '" aria-label="Minutos de la sesión">' +
+      '<button type="button" class="ico2" data-a="durstep" data-s="5" aria-label="5 minutos más">+</button></div><span class="sub">min</span></div>';
+  }
+  function dayStats(i) {
+    var k = key(dayDate(i)), e = getE(i) || {}, r = routineFor(i), sets = 0, reps = 0, items = [];
+    Object.keys(db.log).forEach(function (n) {
+      var x = db.log[n][k];
+      if (x) { sets += x.s; reps += x.r * x.s; items.push({ n: n, x: x }); }
+    });
+    var exDone = 0, exTot = 0;
+    if (r.checklist) { exTot = r.work.length; r.work.forEach(function (w, n) { if (e.ex && e.ex[n]) exDone++; }); }
+    return { k: k, e: e, r: r, dur: +e.dur || 0, sets: sets, reps: reps, items: items, exDone: exDone, exTot: exTot };
+  }
+  function vResumenDia(i, r, e) {
+    var d = dayStats(i);
+    if (!isLogged(e) && !d.dur && !d.items.length && e.sleep == null && !e.nrg) return '';
+    var tiles = '<div><b>' + (d.dur ? fMin(d.dur) : '—') + '</b><small>tiempo de sesión</small></div>' +
+      (d.exTot ? '<div><b>' + d.exDone + '/' + d.exTot + '</b><small>ejercicios</small></div>' : '') +
+      (d.sets ? '<div><b>' + d.sets + '</b><small>' + (d.sets === 1 ? 'serie anotada' : 'series anotadas') + '</small></div>' : '');
+    var hab = HAB.map(function (h) {
+      var v = e[h[0]];
+      return '<span class="chip hb-' + (v || 'no') + '">' + esc(h[1]) + ': ' + (v === 'yes' ? 'sí' : v === 'part' ? 'parcial' : '—') + '</span>';
+    }).join(' ');
+    var lst = d.items.map(function (z) { return '<li><b>' + esc(z.n) + '</b> · ' + esc(logTxt(z.x)) + (z.x.s > 1 ? ' · ' + z.x.s + ' series' : '') + '</li>'; }).join('');
+    var body = '<div class="wk-tiles">' + tiles + '</div>' +
+      (lst ? '<h3>Lo que anotaste</h3><ul class="ul">' + lst + '</ul>' : '') +
+      '<h3>Hábitos</h3><div class="pills">' + hab + '</div>' +
+      ((e.sleep != null || e.nrg) ? '<p class="sub">' + (e.sleep != null ? 'Sueño: ' + f1(e.sleep) + ' h' : '') + (e.sleep != null && e.nrg ? ' · ' : '') + (e.nrg ? 'Energía: ' + FNAME[e.nrg - 1].toLowerCase() : '') + '</p>' : '');
+    return '<section class="card resumen-dia"><h2>Resumen del día</h2>' + body + '</section>';
+  }
+  function minsStats() {
+    var tot = 0, n = 0, wk = [], w, i, best = 0;
+    for (w = 1; w <= 5; w++) {
+      var rg = weekRange(w), m = 0;
+      for (i = rg[0]; i <= rg[1]; i++) { var e = getE(i); if (e && e.dur) { m += e.dur; n++; if (e.dur > best) best = e.dur; } }
+      wk.push(m); tot += m;
+    }
+    return { tot: tot, n: n, wk: wk, avg: n ? Math.round(tot / n) : 0, best: best };
+  }
+  function vTiempo() {
+    var m = minsStats();
+    var body;
+    if (!m.n) {
+      body = '<p class="sub">Todavía no hay tiempos registrados. El modo guiado los mide solo al terminar la sesión, y también podés anotarlos a mano en Hoy.</p>';
+    } else {
+      var mx = Math.max.apply(null, m.wk) || 1, W = 300, bars = '';
+      m.wk.forEach(function (v, k) {
+        var h = Math.max(v ? 4 : 2, v / mx * 58), px = 14 + k * 56;
+        bars += '<rect x="' + px + '" y="' + (70 - h).toFixed(1) + '" width="40" height="' + h.toFixed(1) + '" rx="5" class="lg-bar' + (v === m.wk[m.wk.length - 1] && k === 4 ? ' last' : '') + '"/>' +
+          '<text x="' + (px + 20) + '" y="' + (66 - h).toFixed(1) + '" text-anchor="middle" class="lg-v">' + (v ? v : '') + '</text>' +
+          '<text x="' + (px + 20) + '" y="86" text-anchor="middle" class="lg-d">Sem ' + (k + 1) + '</text>';
+      });
+      body = '<div class="reg-sum"><div><small>Total</small><b>' + fMin(m.tot) + '</b></div><div><small>Promedio</small><b>' + fMin(m.avg) + '</b></div><div><small>Sesiones</small><b>' + m.n + '</b></div></div>' +
+        '<figure class="lg-fig"><svg viewBox="0 0 ' + W + ' 96" role="img" aria-label="Minutos por semana">' + bars + '</svg><figcaption class="sub">Minutos por semana</figcaption></figure>';
+    }
+    return '<section class="card tiempo"><h2>Tu tiempo de entrenamiento</h2>' + body + '</section>';
+  }
 
   function vSleep(e) {
     var sl = e.sleep, n = e.nrg;
@@ -1146,7 +1216,7 @@
       '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
-      vNivel() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
+      vNivel() + vTiempo() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
         '<p class="sub">Una app instalada desde el navegador no puede mandar avisos por su cuenta con el celular bloqueado. Por eso hay dos ayudas: un aviso dentro de la app y un archivo para tu calendario, que sí te avisa con la app cerrada.</p>' +
         '<label class="check"><input type="checkbox" id="rapp"' + (db.reminder.app !== false ? ' checked' : '') + '><span>Avisarme al abrir la app si todavía no registré el día</span></label>' +
@@ -1537,7 +1607,7 @@
   }
 
   function weekData(w) {
-    var rg = weekRange(w), days = [], planned = 0, done = 0, sum = 0, n = 0, logged = 0, hab = {}, i;
+    var rg = weekRange(w), days = [], planned = 0, done = 0, sum = 0, n = 0, logged = 0, hab = {}, mins = 0, i;
     HAB.forEach(function (h) { hab[h[0]] = { s: 0, n: 0 }; });
     for (i = rg[0]; i <= rg[1]; i++) {
       var d = dayDate(i), r = routineFor(i), e = getE(i), a = adh(e);
@@ -1546,6 +1616,7 @@
       if (sess) planned++;
       if (did) done++;
       if (isLogged(e)) logged++;
+      if (e && e.dur) mins += e.dur;
       if (a != null) { sum += a; n++; }
       HAB.forEach(function (h) {
         var v = e && e[h[0]];
@@ -1556,7 +1627,7 @@
     var habits = HAB.filter(function (h) { return hab[h[0]].n > 0; }).map(function (h) {
       return { k: h[0], label: h[1], v: hab[h[0]].s / hab[h[0]].n };
     });
-    return { w: w, rg: rg, days: days, planned: planned, done: done, logged: logged, avg: n ? sum / n : null, habits: habits };
+    return { w: w, rg: rg, days: days, planned: planned, done: done, logged: logged, mins: mins, avg: n ? sum / n : null, habits: habits };
   }
 
   function weekMsg(wd) {
@@ -1613,6 +1684,7 @@
         '<div><b>' + (wd.avg == null ? '—' : Math.round(wd.avg * 100) + '%') + '</b><small>hábitos</small></div>' +
         '<div><b>' + full + '</b><small>días completos</small></div>' +
       '</div>' +
+      (wd.mins ? '<p class="sub" style="text-align:center">⏱ Tiempo entrenado esta semana: <b>' + fMin(wd.mins) + '</b></p>' : '') +
       weekChart(wd) +
       '<p class="legend2"><span class="dotk on"></span> Sesión hecha <span class="dotk"></span> Sesión sin marcar</p>' +
       '<p class="wk-msg">' + weekMsg(wd) + '</p>' + habs + note +
@@ -1908,6 +1980,7 @@
       toast('Listo, quedó marcado.');
       return;
     }
+    gd.mins = Math.max(1, Math.min(180, Math.round((Date.now() - gd.t0) / 60000)));
     edit(gd.day, function (e) {
       if (r.checklist) {
         var all = r.work.every(function (x, n) { return e.ex && e.ex[n]; });
@@ -1915,8 +1988,8 @@
       } else if (!e.move) {
         e.move = 'yes';
       }
+      e.dur = Math.min(600, (+e.dur || 0) + gd.mins);
     });
-    gd.mins = Math.max(1, Math.round((Date.now() - gd.t0) / 60000));
     gd.i = gd.steps.length; gd.run = false; gd.armed = false;
     wakeLock(false);
     gdAlert();
@@ -1927,6 +2000,10 @@
 
   function gdClose() {
     gdClear();
+    if (gd && !gd.single && gd.i >= 0 && gd.i < gd.steps.length && gd.t0) {
+      var em = Math.min(180, Math.round((Date.now() - gd.t0) / 60000));
+      if (em >= 3) { var gdy = gd.day; edit(gdy, function (e) { e.dur = Math.min(600, (+e.dur || 0) + em); }); }
+    }
     if (gd && gd.i >= gd.steps.length) ui.achQ = [];
     wakeLock(false);
     gd = null;
@@ -2266,6 +2343,11 @@
       case 'b2cancel': ui.b2q = null; render(true); break;
       case 'b2go': setBlock(2); toast('¡Bloque 2 activado!'); break;
       case 'b2back': setBlock(1); toast('Volviste al Bloque 1.'); break;
+      case 'durstep': (function () {
+        var cur = (getE(ui.day) || {}).dur || (routineFor(ui.day).mins || 30), nv = Math.max(0, Math.min(600, cur + (+ds.s)));
+        edit(ui.day, function (e) { if (nv > 0) e.dur = nv; else delete e.dur; });
+        render(true);
+      })(); break;
       case 'remlater': ui.remOff = true; render(true); break;
       case 'gdone': gdDone(); break;
       case 'regstep': regStep(ds.f, +ds.s); break;
@@ -2349,6 +2431,7 @@
   });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'notes') edit(ui.day, function (e) { e.notes = ev.target.value; });
+    else if (ev.target.id === 'dur') { var dv = Math.floor(+ev.target.value); edit(ui.day, function (e) { if (dv > 0) e.dur = Math.min(600, dv); else delete e.dur; }); }
     else if (ev.target.dataset && ev.target.dataset.reg && gd && gd.reg) gd.reg[ev.target.dataset.reg] = ev.target.value;
     else if (ev.target.dataset && ev.target.dataset.bm) bmInput(ev.target, false);
   });
@@ -2362,6 +2445,8 @@
       restore(ev.target.files[0]); ev.target.value = '';
     } else if (ev.target.id === 'rtime' && /^\d{2}:\d{2}$/.test(ev.target.value)) {
       db.reminder.time = ev.target.value; save();
+    } else if (ev.target.id === 'dur') {
+      render(true);
     } else if (ev.target.id === 'rrest') {
       db.reminder.rest = ev.target.checked; save();
     } else if (ev.target.id === 'rapp') {
