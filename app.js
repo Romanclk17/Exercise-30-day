@@ -38,7 +38,13 @@
     if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (typeof o.hold[k] === 'number') h[k] = o.hold[k]; });
     var th = o && (o.theme === 'light' || o.theme === 'dark') ? o.theme : 'auto';
     var nm = o && typeof o.name === 'string' ? o.name.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
-    return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false), name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName), warm: !(o && o.warm === false), cool: !(o && o.cool === false) };
+    var ac = o && (o.accent === 'coral' || o.accent === 'navy') ? o.accent : 'teal';
+    return {
+      phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false),
+      name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName),
+      warm: !(o && o.warm === false), cool: !(o && o.cool === false),
+      voice: !!(o && o.voice === true), sound: !(o && o.sound === false), accent: ac
+    };
   }
 
   function normProfile(o) {
@@ -288,7 +294,7 @@
     var k = key(dayDate(i)), e = db.days[k] || {};
     fn(e);
     var empty = !e.move && !HAB.some(function (h) { return !!e[h[0]]; }) &&
-      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length) && e.sleep == null && !e.nrg && !e.dur;
+      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length) && e.sleep == null && !e.nrg && !e.dur && !e.km;
     if (empty) delete db.days[k]; else db.days[k] = e;
     save();
     achCheck();
@@ -351,7 +357,8 @@
     } else {
       body = '<p>Con dolor no se entrena: no es un día para forzar. Descansar hoy también es parte del plan.</p>' +
         '<ul class="bm-notes"><li>Evitá los movimientos que lo despiertan y dejá que la zona se calme.</li><li>Si dura más de unos días, va en aumento o te limita en el día a día, consultá a un profesional de la salud.</li><li>Si el dolor es muy fuerte, aparece en el pecho, con falta de aire o mareos, o después de un golpe, pedí atención médica enseguida (en Argentina, 107).</li></ul>' +
-        '<div class="row">' + (!getE(ui.day) ? '<button type="button" class="btn primary" data-a="mvopen">Mover la sesión a otro día</button>' : '') + '<button type="button" class="btn" data-a="close">Cerrar</button></div>';
+        '<div class="row">' + (!getE(ui.day) ? '<button type="button" class="btn primary" data-a="mvopen">Mover la sesión a otro día</button>' : '') +
+        '<button type="button" class="btn" data-a="hrest">Marcar descanso de hoy</button><button type="button" class="btn" data-a="close">Cerrar</button></div>';
     }
     return '<div class="sheet-bg" data-a="close"></div><div class="sheet-card plan-card">' +
       '<div class="sheet-head"><div><span class="chip">Día difícil</span><h2>' + (h.step === 'hurt' ? 'Hoy, descanso' : 'Hoy es un día difícil') + '</h2></div><button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' + body + '</div>';
@@ -369,6 +376,194 @@
     $('#sheet').hidden = false;
     document.body.classList.add('lock');
     var c = $('.ico2', $('#sheet')); if (c) c.focus({ preventScroll: true });
+  }
+
+  /* ---------- Kilómetros de ciclismo ---------- */
+  function fKm(v) { return (Math.round(v * 10) / 10).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }); }
+  function vKm(i, r, e) {
+    var has = e && e.km > 0;
+    if (r.type !== 'bici' && !has && ui.kmOpen !== i) {
+      return '<div class="row"><button type="button" class="link" data-a="kmopen">+ Sumé un paseo en bici</button></div>';
+    }
+    var sp = has && e.dur >= 10 ? '<span class="sub km-sp">' + fKm(e.km / (e.dur / 60)) + ' km/h promedio</span>' : '';
+    return '<div class="dur-row"><label for="km">🚲 Kilómetros</label>' +
+      '<div class="reg-in"><button type="button" class="ico2" data-a="kmstep" data-s="-1" aria-label="1 kilómetro menos">−</button>' +
+      '<input type="number" id="km" inputmode="decimal" min="0" max="300" step="0.1" value="' + (has ? esc(String(e.km)) : '') + '" placeholder="0" aria-label="Kilómetros recorridos">' +
+      '<button type="button" class="ico2" data-a="kmstep" data-s="1" aria-label="1 kilómetro más">+</button></div><span class="sub">km</span></div>' + sp;
+  }
+  function setKm(i, v) {
+    v = Math.round((+v || 0) * 10) / 10;
+    edit(i, function (e) { if (v > 0) e.km = Math.min(300, v); else delete e.km; });
+  }
+  function kmStats() {
+    var wk = [0, 0, 0, 0, 0], tot = 0, n = 0, best = 0, bestV = 0, rides = [], w, i;
+    for (w = 1; w <= 5; w++) {
+      var rg = weekRange(w);
+      for (i = rg[0]; i <= rg[1]; i++) {
+        var e = getE(i);
+        if (!e || !(e.km > 0)) continue;
+        wk[w - 1] += e.km; tot += e.km; n++;
+        if (e.km > best) best = e.km;
+        if (e.dur >= 10) { var v = e.km / (e.dur / 60); if (v <= 60) { rides.push({ i: i, v: v }); if (v > bestV) bestV = v; } }
+      }
+    }
+    return { wk: wk, tot: tot, n: n, best: best, bestV: bestV, rides: rides };
+  }
+  function vCiclismo() {
+    var m = kmStats(), body;
+    if (!m.n) {
+      body = emptyArt('tiempo') + '<p class="sub" style="text-align:center">Todavía no hay kilómetros. Anotalos en Hoy los días de bici, o activá el GPS en la sesión guiada de ciclismo.</p>';
+    } else {
+      var mx = Math.max.apply(null, m.wk) || 1, bars = '', cw = Math.max(1, Math.ceil(clampDay(todayIdx()) / 7));
+      m.wk.forEach(function (v, k) {
+        var h = Math.max(v ? 4 : 2, v / mx * 58), px = 14 + k * 56;
+        bars += '<rect x="' + px + '" y="' + (70 - h).toFixed(1) + '" width="40" height="' + h.toFixed(1) + '" rx="5" class="lg-bar' + (k + 1 === cw ? ' last' : '') + '"/>' +
+          '<text x="' + (px + 20) + '" y="' + (66 - h).toFixed(1) + '" text-anchor="middle" class="lg-v">' + (v ? fKm(v) : '') + '</text>' +
+          '<text x="' + (px + 20) + '" y="86" text-anchor="middle" class="lg-d">Sem ' + (k + 1) + '</text>';
+      });
+      var cmp = '';
+      if (cw > 1 && (m.wk[cw - 1] > 0 || m.wk[cw - 2] > 0)) {
+        var df = m.wk[cw - 1] - m.wk[cw - 2];
+        cmp = '<p class="sub km-cmp">Esta semana: <b>' + fKm(m.wk[cw - 1]) + ' km</b>' + (m.wk[cw - 2] > 0 ? ' · ' + (df >= 0 ? '+' : '−') + fKm(Math.abs(df)) + ' km respecto de la anterior.' : '.') + '</p>';
+      }
+      var line = '';
+      if (m.rides.length >= 2) {
+        var vs = m.rides.map(function (x) { return x.v; }), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), sp = (hi - lo) || 1;
+        var pts = vs.map(function (v, k) { return (14 + k * (272 / (vs.length - 1))).toFixed(1) + ',' + (60 - (v - lo) / sp * 44).toFixed(1); });
+        line = '<figure class="lg-fig"><svg viewBox="0 0 300 74" role="img" aria-label="Velocidad promedio por salida"><polyline points="' + pts.join(' ') + '" class="lg-line" fill="none"/>' +
+          pts.map(function (p) { var q = p.split(','); return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="3.5" class="lg-dot"/>'; }).join('') + '</svg><figcaption class="sub">Velocidad promedio por salida (km/h)</figcaption></figure>';
+      }
+      body = '<div class="reg-sum"><div><small>Total</small><b>' + fKm(m.tot) + ' km</b></div><div><small>Salidas</small><b>' + m.n + '</b></div><div><small>Más larga</small><b>' + fKm(m.best) + ' km</b></div>' + (m.bestV ? '<div><small>Mejor ritmo</small><b>' + fKm(m.bestV) + ' km/h</b></div>' : '') + '</div>' +
+        '<figure class="lg-fig"><svg viewBox="0 0 300 96" role="img" aria-label="Kilómetros por semana">' + bars + '</svg><figcaption class="sub">Kilómetros por semana</figcaption></figure>' + cmp + line;
+    }
+    return '<section class="card tiempo"><h2>Tu ciclismo</h2>' + body + '</section>';
+  }
+
+  /* ---------- GPS opcional (solo con la pantalla encendida) ---------- */
+  var gps = null;
+  function gpsOk() { return !!(navigator.geolocation); }
+  function hav(a, b) {
+    var R = 6371000, r = Math.PI / 180, dp = (b.lat - a.lat) * r, dl = (b.lon - a.lon) * r;
+    var x = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
+  }
+  /* Procesa una lectura: descarta las imprecisas, el ruido parado y los saltos imposibles. No guarda la ruta. */
+  function gpsFix(c, t) {
+    if (!gps) return;
+    var g = gps;
+    g.acc = c.accuracy;
+    if (!(c.accuracy <= 30)) { g.st = 'weak'; gpsPaint(); return; }
+    var p = { lat: c.latitude, lon: c.longitude }, gap = g.fixT && (t - g.fixT) / 1000 > 30;
+    g.fixT = t;
+    if (!g.last || gap) { g.last = p; g.lastT = t; g.jump = 0; g.st = 'run'; gpsPaint(); return; }
+    var d = hav(g.last, p), dt = (t - g.lastT) / 1000;
+    if (dt <= 0) return;
+    g.st = 'run';
+    if (d >= 5) {
+      if (d / dt > 20 && g.jump < 3) { g.jump++; }
+      else { g.m += d; g.last = p; g.lastT = t; g.jump = 0; g.spd = Math.min(70, d / dt * 3.6); }
+    } else if (dt > 4) { g.spd = 0; }
+    gpsPaint();
+  }
+  function gpsStart() {
+    if (gps || !gpsOk()) return;
+    gps = { m: 0, last: null, lastT: 0, fixT: 0, spd: 0, st: 'wait', jump: 0, t0: Date.now(), id: null };
+    try {
+      gps.id = navigator.geolocation.watchPosition(function (pos) { gpsFix(pos.coords, pos.timestamp || Date.now()); }, function (err) {
+        if (!gps) return;
+        gps.st = err && err.code === 1 ? 'denied' : 'err';
+        gpsPaint();
+      }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    } catch (e) { gps.st = 'err'; }
+    wakeLock(true);
+  }
+  function gpsStop() {
+    var out = gps ? { km: gps.m / 1000, st: gps.st } : null;
+    if (gps && gps.id != null) { try { navigator.geolocation.clearWatch(gps.id); } catch (e) { /* sin GPS */ } }
+    gps = null;
+    return out;
+  }
+  var GPSMSG = {
+    wait: 'Buscando señal GPS… mantené la pantalla encendida y, si podés, salí al aire libre.',
+    weak: 'Señal débil (± poca precisión). Seguí rodando; los km se suman cuando mejora.',
+    run: 'GPS activo · registrando',
+    denied: 'Sin permiso de ubicación. Activá la ubicación para esta app en Ajustes del celular, o cargá los km a mano al terminar.',
+    err: 'No se pudo usar el GPS (sensor o sistema). Cargá los km a mano al terminar la salida.',
+    pause: 'Pausado: con la app en segundo plano no se suman kilómetros.'
+  };
+  function gpsPaint() {
+    if (!gps) return;
+    var km = fKm(gps.m / 1000), sp = Math.round(gps.spd || 0), el = fmt(Math.floor((Date.now() - gps.t0) / 1000));
+    var st = GPSMSG[gps.st] || '';
+    if (gps.st === 'run' && gps.acc) st = 'GPS activo · ±' + Math.round(gps.acc) + ' m';
+    if (gps.st === 'weak' && gps.acc) st = 'Señal débil · ±' + Math.round(gps.acc) + ' m. Seguí rodando.';
+    var nodes = document.querySelectorAll('[data-gps]');
+    for (var k = 0; k < nodes.length; k++) {
+      var w = nodes[k].dataset.gps;
+      nodes[k].textContent = w === 'km' ? km : w === 'spd' ? String(sp) : w === 'el' ? el : st;
+    }
+  }
+  function gpsPanel() {
+    if (!gps) return '';
+    return '<div class="gps-live"><div><b data-gps="km">0</b><small>km</small></div><div><b data-gps="spd">0</b><small>km/h</small></div>' +
+      '<button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' +
+      '<p class="sub gps-st" data-gps="st" aria-live="polite"></p>' +
+      '<p class="foot">El GPS solo funciona con la pantalla encendida. Si bloqueás el celular, los km se pausan.</p>';
+  }
+  function blackHtml() {
+    return '<div class="blackout" data-a="gblack" role="button" tabindex="0" aria-label="Tocá para volver a la pantalla normal"><div class="bo-in"><b><span data-gps="km">0</span> km</b>' +
+      '<span><span data-gps="el">00:00</span> · <span data-gps="spd">0</span> km/h</span><small data-gps="st"></small><small>Tocá para volver</small></div></div>';
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!gps) return;
+    if (document.hidden) { gps.hid = true; gps.st = 'pause'; gpsPaint(); }
+    else {
+      wakeLock(true);
+      if (gps.hid) {
+        gps.hid = false;
+        gps.st = gps.last ? 'run' : 'wait';
+        gpsPaint();
+        toast('Mientras la pantalla estuvo apagada o en segundo plano no se sumaron kilómetros.');
+      }
+    }
+  });
+
+  /* Voz guiada: español rioplatense (es-AR) cuando el sistema lo ofrece. */
+  var voiceAR = null, voicesReady = false;
+  function pickVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    try {
+      var list = speechSynthesis.getVoices() || [], i, v, pref = null;
+      for (i = 0; i < list.length; i++) {
+        v = list[i];
+        var lang = (v.lang || '').toLowerCase(), name = (v.name || '').toLowerCase();
+        if (lang === 'es-ar' || lang.indexOf('es-ar') === 0) return v;
+        if (!pref && (lang === 'es-uy' || lang.indexOf('es-uy') === 0)) pref = v;
+        if (!pref && (name.indexOf('argentina') >= 0 || name.indexOf('rioplatense') >= 0 || name.indexOf('latam') >= 0)) pref = v;
+        if (!pref && lang.indexOf('es-') === 0) pref = v;
+        if (!pref && lang === 'es') pref = v;
+      }
+      return pref;
+    } catch (e) { return null; }
+  }
+  if ('speechSynthesis' in window) {
+    try {
+      speechSynthesis.addEventListener('voiceschanged', function () { voiceAR = pickVoice(); voicesReady = true; });
+      voiceAR = pickVoice();
+    } catch (e) { /* sin voces */ }
+  }
+  function say(text) {
+    if (!db.settings.voice || !text || !('speechSynthesis' in window)) return;
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(String(text));
+      u.lang = 'es-AR';
+      u.rate = 0.98;
+      u.pitch = 1;
+      if (!voiceAR) voiceAR = pickVoice();
+      if (voiceAR) u.voice = voiceAR;
+      speechSynthesis.speak(u);
+    } catch (e) { /* sin voz */ }
   }
 
   /* ---------- Armá tu plan ---------- */
@@ -509,6 +704,8 @@
       '</section>' +
 
       weekBanner() +
+      hardBanner() +
+      (ui.celebrate ? '<section class="card day-done" role="status"><div class="day-done-in"><span class="day-done-ico" aria-hidden="true">✓</span><div><b>¡Día completo' + esc(nmc()) + '!</b><p class="sub">Los cuatro hábitos al máximo' + (e && e.dur ? ' · ' + fMin(e.dur) + ' de sesión' : '') + '.</p></div></div></section>' : '') +
       vRecordar(i, r, e) +
       vPlanCard() +
 
@@ -521,7 +718,7 @@
         (r.type !== 'descanso' && !(e && e.move) ? '<div class="row"><button type="button" class="btn hard" data-a="hopen">Hoy es un día difícil</button></div>' : '') +
         (e && e.short ? '<p class="moved">Hiciste la versión corta de hoy. Cuenta igual: lo importante es no cortar la racha.</p>' : '') +
         vMoveRow(i) +
-        (r.type !== 'descanso' ? vDur(i, r, e) : '') +
+        (r.type !== 'descanso' ? vDur(i, r, e) + vKm(i, r, e) : '') +
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
@@ -633,12 +830,12 @@
     });
     var exDone = 0, exTot = 0;
     if (r.checklist) { exTot = r.work.length; r.work.forEach(function (w, n) { if (e.ex && e.ex[n]) exDone++; }); }
-    return { k: k, e: e, r: r, dur: +e.dur || 0, sets: sets, reps: reps, items: items, exDone: exDone, exTot: exTot };
+    return { k: k, e: e, r: r, km: +e.km || 0, dur: +e.dur || 0, sets: sets, reps: reps, items: items, exDone: exDone, exTot: exTot };
   }
   function vResumenDia(i, r, e) {
     var d = dayStats(i);
-    if (!isLogged(e) && !d.dur && !d.items.length && e.sleep == null && !e.nrg) return '';
-    var tiles = '<div><b>' + (d.dur ? fMin(d.dur) : '—') + '</b><small>tiempo de sesión</small></div>' +
+    if (!isLogged(e) && !d.dur && !d.km && !d.items.length && e.sleep == null && !e.nrg) return '';
+    var tiles = '<div><b>' + (d.dur ? fMin(d.dur) : '—') + '</b><small>tiempo de sesión</small></div>' + (d.km ? '<div><b>' + fKm(d.km) + '</b><small>km' + (d.dur >= 10 ? ' · ' + fKm(d.km / (d.dur / 60)) + ' km/h' : '') + '</small></div>' : '') +
       (d.exTot ? '<div><b>' + d.exDone + '/' + d.exTot + '</b><small>ejercicios</small></div>' : '') +
       (d.sets ? '<div><b>' + d.sets + '</b><small>' + (d.sets === 1 ? 'serie anotada' : 'series anotadas') + '</small></div>' : '');
     var hab = HAB.map(function (h) {
@@ -776,12 +973,15 @@
     { id: 'b2ses', n: 'Bloque 2 en marcha', e: '🧗', d: 'Completá 5 sesiones en el Bloque 2.', t: 5, v: function (c) { return c.b2 ? c.sess : 0; } },
     { id: 'b2all', n: 'Bloque 2 completo', e: '🏁', d: 'Registrá los 30 días del Bloque 2.', t: 30, v: function (c) { return c.b2 ? c.logged : 0; } },
     { id: 'plan', n: 'A tu medida', e: '🧩', d: 'Personalizá tu plan con tu equipamiento, tus días y tus molestias.', t: 1, v: function (c) { return c.plan; } },
+    { id: 'km25', n: 'Primeros 25 km', e: '🛣️', d: 'Sumá 25 kilómetros en bici.', t: 25, v: function (c) { return c.km; } },
+    { id: 'km100', n: '100 kilómetros', e: '🌄', d: 'Sumá 100 kilómetros en bici.', t: 100, v: function (c) { return c.km; } },
+    { id: 'km20', n: 'Salida larga', e: '🚵', d: 'Hacé una salida de 20 kilómetros o más.', t: 20, v: function (c) { return c.kmMax; } },
     { id: 'all', n: 'Los 30 días', e: '🎉', d: 'Registrá los 30 días del plan.', t: 30, v: function (c) { return c.logged; } }
   ];
   function achById(id) { for (var k = 0; k < ACH.length; k++) if (ACH[k].id === id) return ACH[k]; return null; }
 
   function achCtx() {
-    var c = { sess: 0, maxStreak: 0, weeks: 0, bici: 0, full: 0, opt: 0, sleep7: 0, logged: 0, plank: +((db.rec.hold || {}).Plancha || 0), pr: db.rec.pr || 0, regDays: 0, b2: db.block === 2 ? 1 : 0, plan: db.profile && db.profile.done ? 1 : 0 }, run = 0, i, w;
+    var c = { sess: 0, maxStreak: 0, weeks: 0, bici: 0, full: 0, opt: 0, sleep7: 0, logged: 0, plank: +((db.rec.hold || {}).Plancha || 0), pr: db.rec.pr || 0, regDays: 0, b2: db.block === 2 ? 1 : 0, km: 0, kmMax: 0, plan: db.profile && db.profile.done ? 1 : 0 }, run = 0, i, w;
     var rd = {};
     Object.keys(db.log).forEach(function (n) { Object.keys(db.log[n]).forEach(function (d) { rd[d] = 1; }); });
     c.regDays = Object.keys(rd).length;
@@ -792,6 +992,7 @@
       if (r.type !== 'descanso' && (e.move === 'yes' || e.move === 'part')) { c.sess++; if (r.type === 'bici') c.bici++; }
       if (r.type !== 'descanso' && e.move === 'yes' && HAB.every(function (h) { return e[h[0]] === 'yes'; })) c.full++;
       if (e.optx) c.opt += Object.keys(e.optx).length;
+      if (e.km > 0) { c.km += e.km; if (e.km > c.kmMax) c.kmMax = e.km; }
       if (e.sleep >= 7) c.sleep7++;
     }
     for (w = 1; w <= WEEKS; w++) {
@@ -873,7 +1074,7 @@
     if (todayIdx() < 25 && m.st.logged < 20) return '';
     return '<section class="card cierre"><span class="chip">Cierre</span><h2>Tus 30 días</h2>' +
       '<p class="sub">Un repaso de todo el recorrido. Cada día que registraste cuenta, haya salido perfecto o no.</p>' +
-      '<div class="reg-sum"><div><small>Sesiones</small><b>' + m.st.sess + '</b></div><div><small>Mejor racha</small><b>' + m.c.maxStreak + '</b></div><div><small>Logros</small><b>' + m.medals + '/' + ACH.length + '</b></div></div>' +
+      '<div class="reg-sum"><div><small>Sesiones</small><b>' + m.st.sess + '</b></div><div><small>Mejor racha</small><b>' + m.c.maxStreak + '</b></div><div><small>Logros</small><b>' + m.medals + '/' + ACH.length + '</b></div>' + (kmStats().tot > 0 ? '<div><small>Km en bici</small><b>' + fKm(kmStats().tot) + '</b></div>' : '') + '</div>' +
       '<div class="row"><button type="button" class="btn primary go" data-a="share" data-m="month">Compartir resumen de los 30 días</button></div></section>';
   }
 
@@ -1275,27 +1476,41 @@
   function applyTheme() {
     var t = db.settings.theme, root = document.documentElement;
     if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); else root.removeAttribute('data-theme');
+    var ac = db.settings.accent || 'teal';
+    if (ac === 'coral' || ac === 'navy') root.setAttribute('data-accent', ac); else root.removeAttribute('data-accent');
     var dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', dark ? '#0A1822' : '#0B6E67');
+    var accentHex = ac === 'coral' ? '#E9502B' : ac === 'navy' ? '#2F6FB5' : '#0B6E67';
+    if (m) m.setAttribute('content', dark ? '#0A1822' : accentHex);
   }
 
   function vSettings() {
     var th = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Noche']].map(function (x) {
       return '<button type="button" class="dchip' + (db.settings.theme === x[0] ? ' on' : '') + '" data-a="theme" data-v="' + x[0] + '" aria-pressed="' + (db.settings.theme === x[0]) + '">' + x[1] + '</button>';
     }).join('');
+    var ac = db.settings.accent || 'teal';
+    var acc = [['teal', 'Verde'], ['coral', 'Coral'], ['navy', 'Azul']].map(function (x) {
+      return '<button type="button" class="dchip' + (ac === x[0] ? ' on' : '') + '" data-a="accent" data-v="' + x[0] + '" aria-pressed="' + (ac === x[0]) + '">' + x[1] + '</button>';
+    }).join('');
+    var hasSpeech = 'speechSynthesis' in window;
     return '<section class="card"><h2>Apariencia y ajustes</h2>' +
       '<h3>Tema</h3><div class="tchips three" role="group" aria-label="Tema visual">' + th + '</div>' +
       '<p class="sub">Automático sigue la configuración de tu celular.</p>' +
+      '<h3>Color de acento</h3><div class="tchips three" role="group" aria-label="Color de acento">' + acc + '</div>' +
+      '<p class="sub">Cambia el tono de botones, anillos y detalles sin tocar el resto del diseño.</p>' +
       '<h3>Tu nombre o apodo</h3><div class="field"><label for="uname" class="sub">Opcional. La app te saluda con él y se guarda solo en este dispositivo.</label>' +
       '<input type="text" id="uname" maxlength="24" autocomplete="nickname" placeholder="Por ejemplo: Román" value="' + esc(nm()) + '"></div>' +
       '<label class="switch"><input type="checkbox" data-a="sname"' + (db.settings.shareName ? ' checked' : '') + '><span>Mostrar mi nombre en las imágenes para compartir</span></label>' +
       '<h3>Tu plan</h3><p class="sub">' + esc(planSummary()) + '</p><div class="row"><button type="button" class="btn" data-a="popen">Personalizar mi plan</button></div>' +
       '<button type="button" class="link" data-a="intro">Ver la introducción de nuevo</button>' +
+      '<h3>Sesión guiada</h3>' +
       '<label class="switch"><input type="checkbox" data-a="swelcome"' + (db.settings.welcome ? ' checked' : '') + '><span>Mensaje de bienvenida al abrir la app</span></label>' +
       '<label class="switch"><input type="checkbox" data-a="swarm"' + (db.settings.warm ? ' checked' : '') + '><span>Calentamiento en las sesiones de fuerza</span></label>' +
       '<label class="switch"><input type="checkbox" data-a="scool"' + (db.settings.cool ? ' checked' : '') + '><span>Vuelta a la calma en las sesiones de fuerza</span></label>' +
-      '<label class="switch"><input type="checkbox" data-a="sphr"' + (db.settings.phrases ? ' checked' : '') + '><span>Frases motivadoras en el modo guiado</span></label></section>';
+      '<label class="switch"><input type="checkbox" data-a="sphr"' + (db.settings.phrases ? ' checked' : '') + '><span>Frases motivadoras en el modo guiado</span></label>' +
+      (hasSpeech ? '<label class="switch"><input type="checkbox" data-a="svoice"' + (db.settings.voice ? ' checked' : '') + '><span>Voz guiada (español argentino)</span></label>' +
+        '<p class="sub">Lee el nombre de cada ejercicio y pausa. Usa la voz del sistema en español de Argentina si está disponible.</p>' : '') +
+      '<label class="switch"><input type="checkbox" data-a="ssound"' + (db.settings.sound ? ' checked' : '') + '><span>Sonidos de temporizador y fin de serie</span></label></section>';
   }
 
   var MOODS = [['energia', 'Con mucha energía'], ['bien', 'Bien, normal'], ['cansado', 'Cansado'], ['molestias', 'Con molestias o dolor']];
@@ -1469,7 +1684,7 @@
       '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
-      vNivel() + vTiempo() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
+      vNivel() + vTiempo() + vCiclismo() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
         '<p class="sub">Una app instalada desde el navegador no puede mandar avisos por su cuenta con el celular bloqueado. Por eso hay dos ayudas: un aviso dentro de la app y un archivo para tu calendario, que sí te avisa con la app cerrada.</p>' +
         '<label class="check"><input type="checkbox" id="rapp"' + (db.reminder.app !== false ? ' checked' : '') + '><span>Avisarme al abrir la app si todavía no registré el día</span></label>' +
@@ -1554,11 +1769,11 @@
 
   function csv() {
     var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-    var rows = [['Día', 'Fecha', 'Sesión prevista', 'Movimiento / sesión', 'Comidas variadas', 'Hidratación regular', 'Descanso suficiente', 'Bienestar / energía', 'Adherencia diaria', 'Notas']];
+    var rows = [['Día', 'Fecha', 'Sesión prevista', 'Movimiento / sesión', 'Comidas variadas', 'Hidratación regular', 'Descanso suficiente', 'Bienestar / energía', 'Adherencia diaria', 'Minutos de sesión', 'Kilómetros', 'Notas']];
     for (var i = 1; i <= TOTAL; i++) {
       var d = dayDate(i), e = getE(i) || {}, a = adh(e);
       rows.push([i, key(d), routineFor(i).name, LBL[e.move] || '', LBL[e.food] || '', LBL[e.water] || '', LBL[e.rest] || '', LBL[e.energy] || '',
-        a == null ? '' : Math.round(a * 100) + '%', e.notes || '']);
+        a == null ? '' : Math.round(a * 100) + '%', e.dur || '', e.km || '', e.notes || '']);
     }
     return '\ufeff' + rows.map(function (r) { return r.map(q).join(';'); }).join('\r\n');
   }
@@ -1663,7 +1878,8 @@
     }).join('');
     return '<section class="card marcas"><h2>Tus marcas</h2>' +
       (rows ? '<p class="sub">Tu mejor serie en cada ejercicio. Tocá uno para ver su evolución.</p><ul class="reg-list">' + rows + '</ul>' +
-        (names.length > 8 ? '<p class="sub">Y ' + (names.length - 8) + ' ejercicios más, en sus fichas.</p>' : '')
+        (names.length > 8 ? '<p class="sub">Y ' + (names.length - 8) + ' ejercicios más, en sus fichas.</p>' : '') +
+        '<div class="row"><button type="button" class="btn" data-a="share" data-m="marks">Compartir mis marcas</button></div>'
         : emptyArt('marcas') + '<p class="sub" style="text-align:center">Todavía no anotaste repeticiones ni pesos. Podés hacerlo durante el modo guiado o desde la ficha de cada ejercicio, y acá vas a ver cómo mejorás. Es opcional.</p>') +
       '</section>';
   }
@@ -1736,7 +1952,7 @@
     } catch (e) { /* sin sonido */ }
   }
   function beep() {
-    if (!audio) return;
+    if (!db.settings.sound || !audio) return;
     [0, 0.3, 0.6].forEach(function (d) {
       var t = audio.currentTime + d, o = audio.createOscillator(), g = audio.createGain();
       o.frequency.value = 880;
@@ -1894,10 +2110,38 @@
   }
 
   function weekMsg(wd) {
-    if (wd.avg == null) return 'Todavía no hay hábitos marcados en esta semana. Con unos pocos días ya se arma el resumen.';
-    if (wd.avg >= 0.75) return 'Semana sólida. Lo que más cuenta es la regularidad, y la estás construyendo.';
-    if (wd.avg >= 0.4) return 'Buen ritmo. Los días parciales también suman: lo importante es seguir apareciendo.';
-    return 'Semana más tranquila. Ajustar el plan o descansar también es cuidarte. Retomá con algo suave.';
+    var parts = [], prev = wd.w > 1 ? weekData(wd.w - 1) : null;
+    if (wd.planned) {
+      parts.push(wd.done + ' de ' + wd.planned + ' sesiones');
+      if (prev && prev.planned) {
+        var ds = wd.done - prev.done;
+        if (ds > 0) parts.push('+' + ds + ' sesión' + (ds === 1 ? '' : 'es') + ' vs. la anterior');
+        else if (ds < 0) parts.push(ds + ' sesión' + (ds === -1 ? '' : 'es') + ' vs. la anterior');
+        else parts.push('igual que la anterior en sesiones');
+      }
+    }
+    if (wd.mins) {
+      var mLine = fMin(wd.mins) + ' entrenados';
+      if (prev && prev.mins) {
+        var dm = wd.mins - prev.mins;
+        if (dm >= 5) mLine += ' · +' + fMin(dm) + ' vs. la anterior';
+        else if (dm <= -5) mLine += ' · −' + fMin(Math.abs(dm)) + ' vs. la anterior';
+      }
+      parts.push(mLine);
+    }
+    var bestDay = null, bestA = -1;
+    wd.days.forEach(function (d) {
+      if (d.a != null && d.a > bestA) { bestA = d.a; bestDay = PLAN.dias[d.d.getDay()]; }
+    });
+    if (bestDay && bestA >= 0.6) parts.push('mejor día: ' + bestDay);
+    var tip;
+    if (wd.avg == null && !wd.done) tip = 'Todavía no hay registros en esta semana. Con un par de días ya se arma el resumen.';
+    else if (wd.avg != null && wd.avg >= 0.75 && wd.done >= wd.planned) tip = 'Semana cerrada con todo. La regularidad es el músculo que más cuesta y lo estás entrenando.';
+    else if (wd.avg != null && wd.avg >= 0.75) tip = 'Semana sólida en hábitos. Si podés, cerrá las sesiones que falten sin forzar.';
+    else if (wd.done >= Math.ceil((wd.planned || 1) * 0.6)) tip = 'Buen ritmo de sesiones. Los días parciales también suman: lo importante es seguir apareciendo.';
+    else if (wd.logged) tip = 'Semana más tranquila. Ajustar el plan o descansar también es cuidarte. Retomá con algo suave.';
+    else tip = 'Cuando registres un par de días, acá vas a ver cómo venís respecto de la semana anterior.';
+    return (parts.length ? parts.join(' · ') + '. ' : '') + tip;
   }
 
   function weekChart(wd) {
@@ -1950,9 +2194,23 @@
       (wd.mins ? '<p class="sub" style="text-align:center">⏱ Tiempo entrenado esta semana: <b>' + fMin(wd.mins) + '</b></p>' : '') +
       weekChart(wd) +
       '<p class="legend2"><span class="dotk on"></span> Sesión hecha <span class="dotk"></span> Sesión sin marcar</p>' +
-      '<p class="wk-msg">' + weekMsg(wd) + '</p>' + habs + note +
-      '<div class="row"><button type="button" class="btn" data-a="share" data-m="week" data-w="' + w + '">Compartir esta semana</button></div>' +
+      '<p class="wk-msg" role="status">' + weekMsg(wd) + '</p>' + habs + note +
+      '<div class="row"><button type="button" class="btn primary" data-a="share" data-m="week" data-w="' + w + '">Compartir esta semana</button>' +
+      (wd.done ? '<button type="button" class="btn" data-a="share" data-m="plan">Compartir mi avance</button>' : '') + '</div>' +
     '</section>';
+  }
+
+  function hardBanner() {
+    var t = todayIdx();
+    if (t < 2 || t > TOTAL || ui.day !== t) return '';
+    var prev = getE(t - 1);
+    if (!prev || !(prev.short || prev.hardRest)) return '';
+    if (db.seenHard === key(dayDate(t))) return '';
+    var msg = prev.short
+      ? 'Ayer hiciste la versión corta. Hoy volvés al plan normal, a tu ritmo.'
+      : 'Ayer priorizaste el descanso. Hoy, si te sentís bien, retomá el plan con calma.';
+    return '<section class="card hard-back" role="status"><b>De vuelta al plan</b><p class="sub">' + msg + '</p>' +
+      '<div class="row"><button type="button" class="btn primary" data-a="hardseen">Entendido</button></div></section>';
   }
 
   function weekBanner() {
@@ -2023,7 +2281,7 @@
   function quote(q) { return q ? '<blockquote class="g-quote">' + esc(q) + '</blockquote>' : ''; }
 
   function beepShort() {
-    if (!audio) return;
+    if (!db.settings.sound || !audio) return;
     var t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = 660;
     g.gain.setValueAtTime(0.0001, t);
@@ -2033,7 +2291,7 @@
     o.start(t); o.stop(t + 0.18);
   }
   function beepLong() {
-    if (!audio) return;
+    if (!db.settings.sound || !audio) return;
     var t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = 1046;
     g.gain.setValueAtTime(0.0001, t);
@@ -2146,6 +2404,7 @@
       if (s && s.kind === 'ex' && holdOf(stepBase(s))) { gd.hp = 'idle'; gd.hsel = holdSecs(stepBase(s)); }
     }
     if (gd.i >= 0) wakeLock(true);
+    if (s) say(s.kind === 'ex' ? stepLabel(s) : s.kind === 'rest' ? (s.side ? 'Cambio de lado' : 'Pausa') : s.name);
     gdRender();
   }
 
@@ -2200,6 +2459,7 @@
     if (!t || !p) return;
     var rem = gdRemain();
     t.textContent = fmt(Math.ceil(rem));
+    gpsPaint();
     p.style.strokeDashoffset = (GC * (1 - Math.max(0, Math.min(1, rem / gd.total)))).toFixed(1);
   }
 
@@ -2268,7 +2528,9 @@
       return;
     }
     gd.mins = Math.max(1, Math.min(180, Math.round((Date.now() - gd.t0) / 60000)));
+    var gk = gps ? gpsStop() : null;
     edit(gd.day, function (e) {
+      if (gk && gk.km >= 0.1) e.km = Math.min(300, Math.round(((+e.km || 0) + gk.km) * 10) / 10);
       if (r.checklist) {
         var all = r.work.every(function (x, n) { return e.ex && e.ex[n]; });
         if (!e.move) e.move = all ? 'yes' : 'part';
@@ -2277,6 +2539,7 @@
         e.move = 'yes';
         if (gd.short) e.short = true;
       }
+      if (gd.short) e.short = true;
       e.dur = Math.min(600, (+e.dur || 0) + gd.mins);
     });
     gd.i = gd.steps.length; gd.run = false; gd.armed = false;
@@ -2292,6 +2555,10 @@
     if (gd && !gd.single && gd.i >= 0 && gd.i < gd.steps.length && gd.t0) {
       var em = Math.min(180, Math.round((Date.now() - gd.t0) / 60000));
       if (em >= 3) { var gdy = gd.day; edit(gdy, function (e) { e.dur = Math.min(600, (+e.dur || 0) + em); }); }
+    }
+    if (gps) {
+      var gx = gpsStop();
+      if (gx && gx.km >= 0.2 && gd && !gd.single) { var gdz = gd.day; edit(gdz, function (e) { e.km = Math.min(300, Math.round(((+e.km || 0) + gx.km) * 10) / 10); }); }
     }
     if (gd && gd.i >= gd.steps.length) ui.achQ = [];
     wakeLock(false);
@@ -2315,8 +2582,9 @@
   function gdRender() {
     var g = $('#guide');
     if (!gd) { g.hidden = true; g.innerHTML = ''; return; }
-    g.innerHTML = gdHtml();
+    g.innerHTML = gdHtml() + (gd.black && gps ? blackHtml() : '');
     gdUpdate();
+    gpsPaint();
     if (window.Anim) Anim.mountAll(g);
     var f = $('.g-focus', g);
     if (f) f.focus({ preventScroll: true });
@@ -2365,6 +2633,8 @@
         }).join('') + '</div>';
       } else {
         var tot = 0;
+        if (r.type === 'bici' && gpsOk()) opts += '<label class="switch"><input type="checkbox" data-a="ggps"' + (gd.gps ? ' checked' : '') + '><span>Registrar kilómetros con GPS (opcional)</span></label>' +
+          '<p class="sub">Pide permiso de ubicación solo ahora y solo con la pantalla encendida (podés usar la pantalla negra). No se guarda tu ruta: solo los kilómetros.</p>';
         opts += '<h3>Fases</h3><ol class="steps">' + (PLAN.fases[r.type] || []).map(function (f) {
           tot += f[1];
           return '<li><b>' + esc(f[0]) + '</b> · ' + f[1] + ' min<br><small class="sub">' + esc(f[2]) + '</small></li>';
@@ -2387,7 +2657,8 @@
       body = '<div class="g-body g-done t-' + r.type + '"><svg class="g-check" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/><path d="M26 41l10 10 19-21"/></svg>' +
         '<h2 class="g-title" style="text-align:center">¡Sesión completa' + esc(nmc()) + '!</h2><p class="sub" style="text-align:center">Ya quedó marcada en tu registro de hoy.</p>' +
         quote(gd.qf) +
-        '<div class="wk-tiles"><div><b>' + gd.mins + '</b><small>minutos</small></div>' + t2 + '</div>' +
+        '<div class="wk-tiles"><div><b>' + gd.mins + '</b><small>minutos</small></div>' + (e.km ? '<div><b>' + fKm(e.km) + '</b><small>km</small></div>' : '') + t2 + '</div>' +
+        (r.type === 'bici' ? '<div class="dur-row"><label for="kmfix">🚲 Kilómetros (podés corregirlos)</label><div class="reg-in"><input type="number" id="kmfix" inputmode="decimal" min="0" max="300" step="0.1" value="' + (e.km ? esc(String(e.km)) : '') + '" placeholder="0" aria-label="Kilómetros recorridos"></div><span class="sub">km</span></div>' : '') +
         (gd.prs && gd.prs.length ? '<p class="g-ach"><b>Marcas nuevas:</b> ' + gd.prs.map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join(' ') + '</p>' : '') +
         (ui.achQ && ui.achQ.length ? '<p class="g-ach"><b>Logros nuevos:</b> ' + ui.achQ.map(function (id) { var a = achById(id); return '<span class="chip">' + a.e + ' ' + esc(a.n) + '</span>'; }).join(' ') + '</p>' : '') +
         '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="share" data-m="plan">Compartir mi avance</button>' +
@@ -2433,7 +2704,7 @@
         : '';
       body = '<div class="g-body t-' + r.type + ' g-rest"><span class="chip">' + tchip + '</span>' +
         (isRest ? '' : '<h2 class="g-title">' + esc(s.name) + '</h2><p class="sub">' + esc(s.hint) + '</p>' + tart) +
-        gRing() + quote(qt(s, s.pk || 'general')) +
+        gRing() + gpsPanel() + quote(qt(s, s.pk || 'general')) +
         '<p class="g-next">Sigue: <b>' + nextTxt + '</b></p>' +
         '<div class="g-actions"><div class="row2">' + (isRest ? '<button type="button" class="btn" data-a="gplus">+15 s</button>' : '') +
         '<button type="button" class="btn" data-a="gpause">' + (gd.run ? 'Pausar' : 'Seguir') + '</button></div>' +
@@ -2472,7 +2743,22 @@
       sub = fShort(dayDate(wd.rg[0])) + ' al ' + fShort(dayDate(wd.rg[1]));
       avg = wd.avg;
       var full = wd.days.filter(function (d) { return d.a === 1; }).length;
-      tiles = [[wd.done + '/' + wd.planned, 'sesiones hechas'], [wd.logged + '/' + wd.days.length, 'días registrados'], [String(full), full === 1 ? 'día completo' : 'días completos']];
+      tiles = [
+        [wd.done + '/' + wd.planned, 'sesiones hechas'],
+        [wd.mins ? fMin(wd.mins) : String(full), wd.mins ? 'entrenados' : (full === 1 ? 'día completo' : 'días completos')],
+        [wd.avg == null ? '—' : Math.round(wd.avg * 100) + '%', 'hábitos']
+      ];
+    } else if (mode === 'marks') {
+      var marks = Object.keys(db.log).map(function (n) {
+        var b = logBest(n); return b ? { n: n, t: logTxt(b) } : null;
+      }).filter(Boolean).slice(0, 3);
+      title = 'Mis marcas';
+      sub = fShort(dayDate(1)) + ' al ' + fShort(dayDate(TOTAL));
+      avg = stats().avg;
+      tiles = marks.length
+        ? marks.map(function (m) { return [m.t, m.n.length > 18 ? m.n.slice(0, 16) + '…' : m.n]; })
+        : [['—', 'sin marcas'], ['—', ''], ['—', '']];
+      while (tiles.length < 3) tiles.push(['—', '']);
     } else {
       var st = stats();
       title = 'Día ' + clampDay(todayIdx()) + ' de ' + TOTAL;
@@ -2630,8 +2916,19 @@
       case 'popen': openPlan(false); break;
       case 'hopen': openHard('menu'); break;
       case 'hshort': closeFicha(); gdOpen(true); break;
+      case 'hardseen': db.seenHard = key(dayDate(todayIdx())); save(); render(true); break;
+      case 'svoice':
+        db.settings.voice = !db.settings.voice; save();
+        if (db.settings.voice) { say('Voz guiada activada. Te voy a leer los pasos de la sesión.'); }
+        render(true); break;
+      case 'ssound': db.settings.sound = !db.settings.sound; save(); if (db.settings.sound) { ensureAudio(); beepShort(); } render(true); break;
+      case 'accent': db.settings.accent = ds.v; save(); applyTheme(); render(true); break;
       case 'hpainstep': ui.hd.step = 'pain'; hardRender(); break;
       case 'hhurt': ui.hd.step = 'hurt'; hardRender(); break;
+      case 'hrest':
+        edit(ui.day, function (e) { e.move = 'no'; e.hardRest = true; });
+        closeFicha(); toast('Descanso marcado. Mañana retomás el plan.');
+        break;
       case 'hback': ui.hd.step = 'menu'; hardRender(); break;
       case 'hpain': var hi = ui.hd.pains.indexOf(ds.v); if (hi >= 0) ui.hd.pains.splice(hi, 1); else ui.hd.pains.push(ds.v); hardRender(); break;
       case 'hgo': if (!ui.hd.pains.length) { toast('Elegí al menos una zona.'); break; } var hp = ui.hd.pains.slice(); closeFicha(); gdOpen(false, hp); break;
@@ -2645,6 +2942,10 @@
       case 'inext': ui.intro = Math.min(2, ui.intro + 1); introRender(); break;
       case 'iprev': ui.intro = Math.max(0, ui.intro - 1); introRender(); break;
       case 'idone': introDone(); break;
+      case 'ggps': gd.gps = !gd.gps; gdRender(); break;
+      case 'gblack': gd.black = !gd.black; gdRender(); break;
+      case 'kmopen': ui.kmOpen = ui.day; render(true); break;
+      case 'kmstep': (function () { var cur = +(getE(ui.day) || {}).km || 0; setKm(ui.day, Math.max(0, Math.min(300, cur + (+ds.s)))); render(true); })(); break;
       case 'gwarm': gd.warm = !gd.warm; db.settings.warm = gd.warm; save(); gdRender(); break;
       case 'gcool': gd.cool = !gd.cool; db.settings.cool = gd.cool; save(); gdRender(); break;
       case 'swarm': db.settings.warm = !db.settings.warm; save(); render(true); break;
@@ -2656,7 +2957,7 @@
       case 'wday': welcomeClose(); goToday(); render(false); break;
       case 'wprog': welcomeClose(); ui.tab = 'progreso'; render(false); break;
       case 'wgo': welcomeClose(); goToday(); render(false); gdOpen(); break;
-      case 'gstart': gdBuild(); tm.rest = gd.rest; gd.t0 = Date.now(); gdGo(0); break;
+      case 'gstart': if (gd.gps && !gd.single) gpsStart(); gdBuild(); tm.rest = gd.rest; gd.t0 = Date.now(); gdGo(0); break;
       case 'glaps': gd.laps = +ds.n; gdRender(); break;
       case 'grest': gd.rest = +ds.s; gdRender(); break;
       case 'b2goq': ui.b2q = 'go'; render(true); break;
@@ -2716,8 +3017,19 @@
         edit(ui.day, function (e) { if (e[ds.k] === ds.v) delete e[ds.k]; else e[ds.k] = ds.v; });
         var now = getE(ui.day);
         if (now && now[ds.k] === ds.v) ui.pop = ds.k + ':' + ds.v;
-        if (adh(now) === 1 && before !== 1) { ui.celebrate = true; toast('¡Día completo! Los cuatro hábitos al máximo.'); }
-        render(true); break;
+        if (adh(now) === 1 && before !== 1) {
+          ui.celebrate = true;
+          toast('¡Día completo! Los cuatro hábitos al máximo.');
+          if (db.settings.sound) { ensureAudio(); beep(); }
+        }
+        render(true);
+        if (ui.celebrate) {
+          var hero = $('#view .hero');
+          if (hero) confetti(hero);
+          var doneCard = $('#view .day-done');
+          if (doneCard) confetti(doneCard);
+        }
+        break;
       case 'ex':
         edit(ui.day, function (e) {
           var r = routineFor(ui.day);
@@ -2752,6 +3064,8 @@
   });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'notes') edit(ui.day, function (e) { e.notes = ev.target.value; });
+    else if (ev.target.id === 'km') setKm(ui.day, String(ev.target.value).replace(',', '.'));
+    else if (ev.target.id === 'kmfix' && gd) setKm(gd.day, String(ev.target.value).replace(',', '.'));
     else if (ev.target.id === 'uname' || ev.target.id === 'iname') { db.settings.name = normSettings({ name: ev.target.value }).name; save(); }
     else if (ev.target.id === 'dur') { var dv = Math.floor(+ev.target.value); edit(ui.day, function (e) { if (dv > 0) e.dur = Math.min(600, dv); else delete e.dur; }); }
     else if (ev.target.dataset && ev.target.dataset.reg && gd && gd.reg) gd.reg[ev.target.dataset.reg] = ev.target.value;
@@ -2767,7 +3081,7 @@
       restore(ev.target.files[0]); ev.target.value = '';
     } else if (ev.target.id === 'rtime' && /^\d{2}:\d{2}$/.test(ev.target.value)) {
       db.reminder.time = ev.target.value; save();
-    } else if (ev.target.id === 'dur') {
+    } else if (ev.target.id === 'dur' || ev.target.id === 'km') {
       render(true);
     } else if (ev.target.id === 'rrest') {
       db.reminder.rest = ev.target.checked; save();

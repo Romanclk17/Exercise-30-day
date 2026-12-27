@@ -33,3 +33,20 @@ Subir el contenido al repositorio reemplazando los archivos. No borrar el almace
 ## Paso 4 · Día difícil (sw v20)
 - Botón "Hoy es un día difícil" en la sesión de Hoy, y atajos desde la bienvenida (cansado → versión corta; molestias → adaptar la sesión).
 - Tres caminos: versión corta (~10 min, una vuelta, cuenta como sesión hecha; `e.short`), molestia leve (ejercicios adaptados solo por hoy con `tempAdapt`) y dolor (descanso, consejos y opción de mover la sesión).
+
+## Kilómetros de ciclismo, GPS opcional y voz preparada (sw v21)
+- Km a mano en Hoy (días de bici, o "+ Sumé un paseo en bici" en otros días); velocidad promedio = km / minutos cuando hay ≥10 min. Va al CSV (columnas Minutos de sesión y Kilómetros).
+- Tarjeta "Tu ciclismo" en Progreso: total, salidas, más larga, mejor ritmo, km por semana con comparación y velocidad por salida. 3 medallas nuevas.
+- GPS opcional en la sesión guiada de bici (interruptor en la pantalla previa): solo con pantalla encendida, filtros de precisión/saltos/ruido, pantalla negra para ahorrar batería, no guarda la ruta. Una PWA no puede seguir el GPS con la pantalla bloqueada.
+- Voz: `say(texto)` en app.js, apagada (`db.settings.voice`, sin interruptor todavía). Se llama al empezar cada paso del modo guiado. Para activarla: agregar un interruptor en Ajustes que ponga `voice` en true.
+
+## Paso 5 · Pulido UX (sw v22)
+- Voz guiada opcional (es-AR / rioplatense si el sistema la ofrece) en Ajustes.
+- Sonidos de temporizador y fin de serie, con interruptor (por defecto activos).
+- Acento de color: verde, coral o azul, independiente del tema claro/oscuro.
+- Feedback de día completo: tarjeta + confetti + beep al cerrar los 4 hábitos.
+- Resumen semanal accionable: comparación con la semana anterior, mejor día y minutos.
+- Mensajes GPS más claros (permiso, precisión, pausa en segundo plano).
+- Recordatorio al día siguiente de un día difícil (versión corta o descanso por dolor).
+- Compartir semana enriquecido y botón "Compartir mis marcas".
+- Ajustes de foco visible y contraste de textos secundarios.
