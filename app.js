@@ -37,7 +37,8 @@
     var h = {};
     if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (typeof o.hold[k] === 'number') h[k] = o.hold[k]; });
     var th = o && (o.theme === 'light' || o.theme === 'dark') ? o.theme : 'auto';
-    return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false) };
+    var nm = o && typeof o.name === 'string' ? o.name.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+    return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false), name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName) };
   }
 
   function normBody(o) {
@@ -473,7 +474,7 @@
     var m = minsStats();
     var body;
     if (!m.n) {
-      body = '<p class="sub">Todavía no hay tiempos registrados. El modo guiado los mide solo al terminar la sesión, y también podés anotarlos a mano en Hoy.</p>';
+      body = emptyArt('tiempo') + '<p class="sub" style="text-align:center">Todavía no hay tiempos registrados. El modo guiado los mide solo al terminar la sesión, y también podés anotarlos a mano en Hoy.</p>';
     } else {
       var mx = Math.max.apply(null, m.wk) || 1, W = 300, bars = '';
       m.wk.forEach(function (v, k) {
@@ -526,7 +527,7 @@
     var any = 0, i;
     for (i = 1; i <= TOTAL; i++) { var e0 = getE(i); if (e0 && (e0.sleep != null || e0.nrg)) any++; }
     if (!any) {
-      return '<section class="card"><h2>Sueño y energía</h2><p class="sub">Registrá cuántas horas dormiste y cómo te sentís desde la pestaña Hoy. Acá vas a ver tu evolución y cómo se relacionan con tus sesiones.</p></section>';
+      return '<section class="card"><h2>Sueño y energía</h2>' + emptyArt('sueno') + '<p class="sub" style="text-align:center">Registrá cuántas horas dormiste y cómo te sentís desde la pestaña Hoy. Acá vas a ver tu evolución y cómo se relacionan con tus sesiones.</p></section>';
     }
     var t = todayIdx(), end = t < 1 ? Math.min(TOTAL, 14) : Math.min(t, TOTAL), start = Math.max(1, end - 13), n = end - start + 1;
     var W = 340, H = 170, L = 30, R = 8, T = 12, B = 30, slot = (W - L - R) / n, bw = Math.min(18, slot * 0.6);
@@ -625,7 +626,7 @@
     ui.achQ = [];
     var w = $('#welcome');
     w.innerHTML = '<div class="sheet-bg" data-a="achok"></div><div class="sheet-card welcome-card ach-pop"><div class="ach-burst">' + achById(q[0]).e + '</div>' +
-      '<h2>' + (q.length > 1 ? '¡' + q.length + ' logros nuevos!' : '¡Logro desbloqueado!') + '</h2>' +
+      '<h2>' + (q.length > 1 ? '¡' + q.length + ' logros nuevos' + esc(nmc()) + '!' : '¡Logro desbloqueado' + esc(nmc()) + '!') + '</h2>' +
       q.map(function (id) { var a = achById(id); return '<p class="ach-line"><b>' + a.e + ' ' + esc(a.n) + '</b><span>' + esc(a.d) + '</span></p>'; }).join('') +
       '<div class="row"><button type="button" class="btn primary go" data-a="achok">Seguir</button></div></div>';
     w.hidden = false;
@@ -1094,6 +1095,10 @@
     return '<section class="card"><h2>Apariencia y ajustes</h2>' +
       '<h3>Tema</h3><div class="tchips three" role="group" aria-label="Tema visual">' + th + '</div>' +
       '<p class="sub">Automático sigue la configuración de tu celular.</p>' +
+      '<h3>Tu nombre o apodo</h3><div class="field"><label for="uname" class="sub">Opcional. La app te saluda con él y se guarda solo en este dispositivo.</label>' +
+      '<input type="text" id="uname" maxlength="24" autocomplete="nickname" placeholder="Por ejemplo: Román" value="' + esc(nm()) + '"></div>' +
+      '<label class="switch"><input type="checkbox" data-a="sname"' + (db.settings.shareName ? ' checked' : '') + '><span>Mostrar mi nombre en las imágenes para compartir</span></label>' +
+      '<button type="button" class="link" data-a="intro">Ver la introducción de nuevo</button>' +
       '<label class="switch"><input type="checkbox" data-a="swelcome"' + (db.settings.welcome ? ' checked' : '') + '><span>Mensaje de bienvenida al abrir la app</span></label>' +
       '<label class="switch"><input type="checkbox" data-a="sphr"' + (db.settings.phrases ? ' checked' : '') + '><span>Frases motivadoras en el modo guiado</span></label></section>';
   }
@@ -1106,6 +1111,10 @@
     molestias: ['Gracias por avisar.', 'Hoy priorizá lo suave: movilidad o descanso, sin forzar nada. Si la molestia persiste o es fuerte, consultá a un profesional.']
   };
 
+  /* Nombre o apodo opcional, guardado solo en este dispositivo. */
+  function nm() { return (db.settings && db.settings.name) || ''; }
+  function nmc() { return nm() ? ', ' + nm() : ''; }
+
   function greet() {
     var h = new Date().getHours();
     return h < 6 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
@@ -1114,7 +1123,7 @@
   function welcomeHtml() {
     var inner;
     if (!ui.mood) {
-      inner = '<h2>¡Hola! ' + greet() + '</h2>' +
+      inner = '<h2>¡Hola' + esc(nmc()) + '! ' + greet() + '</h2>' +
         '<p class="sub">Me alegra que vuelvas. ¿Cómo estuvo tu día y cómo te sentís en este momento?</p>' +
         '<div class="moods">' + MOODS.map(function (m) {
           return '<button type="button" class="mood" data-a="wmood" data-m="' + m[0] + '">' + m[1] + '</button>';
@@ -1157,7 +1166,52 @@
     var b = $('.mood, .btn.primary', w);
     if (b) b.focus({ preventScroll: true });
   }
+  /* ---------- Introducción inicial (3 pantallas) ---------- */
+  var INTRO_ART = [
+    '<svg class="intro-art" viewBox="0 0 160 110" aria-hidden="true"><circle cx="80" cy="56" r="40" class="ia-ring"/><circle cx="80" cy="56" r="26" class="ia-ring2"/><path d="M62 58l12 12 25-28" class="ia-check"/><circle cx="130" cy="22" r="5" class="ia-dot"/><circle cx="26" cy="86" r="4" class="ia-dot2"/></svg>',
+    '<svg class="intro-art" viewBox="0 0 160 110" aria-hidden="true"><rect x="22" y="22" width="30" height="66" rx="9" class="ia-ring"/><rect x="65" y="14" width="30" height="74" rx="9" class="ia-ring2"/><rect x="108" y="30" width="30" height="58" rx="9" class="ia-ring"/><circle cx="37" cy="40" r="5" class="ia-dot"/><circle cx="80" cy="34" r="5" class="ia-dot2"/><circle cx="123" cy="48" r="5" class="ia-dot"/></svg>',
+    '<svg class="intro-art" viewBox="0 0 160 110" aria-hidden="true"><rect x="52" y="22" width="56" height="76" rx="12" class="ia-ring"/><rect x="62" y="34" width="36" height="46" rx="5" class="ia-ring2"/><circle cx="80" cy="57" r="9" class="ia-dot"/><path d="M80 66v8" class="ia-check"/><path d="M80 14v8" class="ia-ring2"/></svg>'
+  ];
+  function introHtml() {
+    var k = ui.intro, body;
+    if (k === 0) {
+      body = '<h2>Tu rutina de ' + TOTAL + ' días</h2><p class="sub">Una guía simple para moverte, comer variado y descansar mejor. Acá importan los hábitos y la constancia, no la perfección.</p>' +
+        '<div class="field"><label for="iname">¿Cómo querés que te llame? <small>(opcional)</small></label>' +
+        '<input type="text" id="iname" maxlength="24" autocomplete="nickname" placeholder="Tu nombre o apodo" value="' + esc(nm()) + '"></div>';
+    } else if (k === 1) {
+      body = '<h2>Cómo se usa</h2><ul class="intro-list"><li><b>Hoy:</b> tu sesión del día, con modo guiado y temporizadores.</li><li><b>Rutina y Comidas:</b> el plan de la semana y el menú.</li><li><b>Progreso:</b> tus hábitos, logros y marcas.</li></ul>' +
+        '<p class="sub">Cada ejercicio tiene una ficha con animación, errores comunes y versiones más fáciles o más difíciles.</p>';
+    } else {
+      body = '<h2>Tus datos son tuyos</h2><div class="pills"><span class="chip">Sin cuenta</span><span class="chip">Sin servidor</span><span class="chip">Sin seguimiento</span></div>' +
+        '<p class="sub">Todo se guarda solo en este dispositivo. Como no hay nube, si cambiás de celular o borrás los datos del navegador conviene tener una copia: la descargás desde Progreso, en «Tus datos».</p>';
+    }
+    var dots = [0, 1, 2].map(function (n) { return '<i class="' + (n === k ? 'on' : '') + '"></i>'; }).join('');
+    return '<div class="sheet-bg"></div><div class="sheet-card welcome-card intro-card">' + INTRO_ART[k] + body +
+      '<div class="intro-dots" aria-hidden="true">' + dots + '</div>' +
+      '<div class="row">' + (k > 0 ? '<button type="button" class="btn" data-a="iprev">Atrás</button>' : '<button type="button" class="btn" data-a="idone">Omitir</button>') +
+      (k < 2 ? '<button type="button" class="btn primary go" data-a="inext">Siguiente</button>' : '<button type="button" class="btn primary go" data-a="idone">Empezar</button>') + '</div></div>';
+  }
+  function introRender() {
+    var w = $('#welcome');
+    w.innerHTML = introHtml();
+    var b = $('.btn.primary', w); if (b) b.focus({ preventScroll: true });
+  }
+  function introOpen() {
+    ui.intro = 0;
+    $('#welcome').hidden = false;
+    document.body.classList.add('lock');
+    introRender();
+  }
+  function introDone() {
+    db.settings.intro = true; save();
+    var w = $('#welcome'); w.hidden = true; w.innerHTML = '';
+    if (!gd) document.body.classList.remove('lock');
+    render(true);
+    if (nm()) toast('¡Hola, ' + nm() + '!');
+  }
+
   function welcomeOpen() {
+    if (!db.settings.intro) { introOpen(); return; }
     if (!db.settings.welcome) return;
     ui.mood = null;
     $('#welcome').hidden = false;
@@ -1225,7 +1279,8 @@
         '<div class="row"><button type="button" class="btn primary" data-a="ics">Descargar recordatorios</button></div>' +
         '<p class="sub" style="margin-top:10px">Abrí el archivo descargado y elegí tu app de calendario (Google Calendar o Calendario del iPhone). Se crean eventos desde hoy hasta el día ' + TOTAL + '. Si cambiás la fecha de inicio, descargalo de nuevo.</p></section>' +
       '<section class="card"><h2>Tus datos</h2>' +
-        '<p class="sub">Se guardan solo en este dispositivo y no se envían a ningún servidor. Si borrás los datos del navegador, podrías perderlos: descargá una copia de vez en cuando.</p>' +
+        '<div class="pills"><span class="chip">Sin cuenta</span><span class="chip">Sin servidor</span><span class="chip">Sin seguimiento</span></div>' +
+        '<p class="sub">Todo se guarda solo en este dispositivo y no se envía a ningún lado. Como no hay nube, si cambiás de celular o borrás los datos del navegador podrías perderlo: descargá una copia de vez en cuando.</p>' +
         '<div class="field"><label for="start">Fecha del día 1</label><input type="date" id="start" value="' + db.start + '"></div>' +
         '<div class="row">' +
           '<button type="button" class="btn primary" data-a="csv">Exportar a CSV</button>' +
@@ -1393,6 +1448,14 @@
       '<div class="row"><button type="button" class="btn" data-a="fadd" data-f="' + esc(k) + '">Anotar hoy</button></div>';
     return h;
   }
+  /* Ilustraciones simples para las pantallas sin datos todavía. */
+  var EMPTY_ART = {
+    marcas: '<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M10 64l24-18 22 10 26-30 28 14" class="ia-check"/><circle cx="34" cy="46" r="4" class="ia-dot"/><circle cx="56" cy="56" r="4" class="ia-dot2"/><circle cx="82" cy="26" r="5" class="ia-dot"/><path d="M10 72h100" class="ia-ring2"/></svg>',
+    tiempo: '<svg viewBox="0 0 120 80" aria-hidden="true"><circle cx="60" cy="42" r="28" class="ia-ring"/><path d="M60 26v17l12 8" class="ia-check"/><path d="M52 8h16" class="ia-ring2"/><circle cx="96" cy="16" r="4" class="ia-dot"/></svg>',
+    sueno: '<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M70 14a28 28 0 1 0 22 44A24 24 0 0 1 70 14z" class="ia-ring"/><circle cx="26" cy="22" r="3" class="ia-dot"/><circle cx="100" cy="20" r="2.5" class="ia-dot2"/><circle cx="36" cy="62" r="2.5" class="ia-dot2"/></svg>'
+  };
+  function emptyArt(k) { return '<div class="empty-art">' + EMPTY_ART[k] + '</div>'; }
+
   function vMarcas() {
     var names = Object.keys(db.log).map(function (n) { var d = logDays(n); return { n: n, last: d[d.length - 1], best: logBest(n), c: d.length }; })
       .filter(function (x) { return x.last; }).sort(function (a, b) { return a.last.d < b.last.d ? 1 : -1; });
@@ -1402,7 +1465,7 @@
     return '<section class="card marcas"><h2>Tus marcas</h2>' +
       (rows ? '<p class="sub">Tu mejor serie en cada ejercicio. Tocá uno para ver su evolución.</p><ul class="reg-list">' + rows + '</ul>' +
         (names.length > 8 ? '<p class="sub">Y ' + (names.length - 8) + ' ejercicios más, en sus fichas.</p>' : '')
-        : '<p class="sub">Todavía no anotaste repeticiones ni pesos. Podés hacerlo durante el modo guiado o desde la ficha de cada ejercicio, y acá vas a ver cómo mejorás. Es opcional.</p>') +
+        : emptyArt('marcas') + '<p class="sub" style="text-align:center">Todavía no anotaste repeticiones ni pesos. Podés hacerlo durante el modo guiado o desde la ficha de cada ejercicio, y acá vas a ver cómo mejorás. Es opcional.</p>') +
       '</section>';
   }
 
@@ -2093,7 +2156,7 @@
       }
       if (gd.qf === undefined) gd.qf = db.settings.phrases ? phrase('final') : '';
       body = '<div class="g-body g-done t-' + r.type + '"><svg class="g-check" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/><path d="M26 41l10 10 19-21"/></svg>' +
-        '<h2 class="g-title" style="text-align:center">¡Sesión completa!</h2><p class="sub" style="text-align:center">Ya quedó marcada en tu registro de hoy.</p>' +
+        '<h2 class="g-title" style="text-align:center">¡Sesión completa' + esc(nmc()) + '!</h2><p class="sub" style="text-align:center">Ya quedó marcada en tu registro de hoy.</p>' +
         quote(gd.qf) +
         '<div class="wk-tiles"><div><b>' + gd.mins + '</b><small>minutos</small></div>' + t2 + '</div>' +
         (gd.prs && gd.prs.length ? '<p class="g-ach"><b>Marcas nuevas:</b> ' + gd.prs.map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join(' ') + '</p>' : '') +
@@ -2197,6 +2260,7 @@
 
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.fillStyle = 'rgba(255,255,255,.72)'; c.font = '700 32px ' + F; c.fillText('MI RUTINA EQUILIBRADA', 80, 120);
+    if (db.settings.shareName && nm()) sub = (sub ? sub + ' · ' : '') + nm();
     c.fillStyle = '#fff'; c.font = '800 96px ' + F; c.fillText(title, 80, 235);
     c.fillStyle = 'rgba(255,255,255,.82)'; c.font = '500 40px ' + F; c.fillText(sub, 80, 298);
 
@@ -2328,6 +2392,11 @@
         if (!db.body.list.length) { db.body.h = null; }
         ui.bm = null; save(); render(true); toast('Medición borrada.'); break;
       case 'theme': db.settings.theme = ds.v; save(); applyTheme(); render(true); break;
+      case 'sname': db.settings.shareName = !db.settings.shareName; save(); render(true); break;
+      case 'intro': introOpen(); break;
+      case 'inext': ui.intro = Math.min(2, ui.intro + 1); introRender(); break;
+      case 'iprev': ui.intro = Math.max(0, ui.intro - 1); introRender(); break;
+      case 'idone': introDone(); break;
       case 'swelcome': db.settings.welcome = !db.settings.welcome; save(); render(true); break;
       case 'sphr': db.settings.phrases = !db.settings.phrases; save(); render(true); break;
       case 'wmood': ui.mood = ds.m; welcomeRender(); break;
@@ -2431,6 +2500,7 @@
   });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'notes') edit(ui.day, function (e) { e.notes = ev.target.value; });
+    else if (ev.target.id === 'uname' || ev.target.id === 'iname') { db.settings.name = normSettings({ name: ev.target.value }).name; save(); }
     else if (ev.target.id === 'dur') { var dv = Math.floor(+ev.target.value); edit(ui.day, function (e) { if (dv > 0) e.dur = Math.min(600, dv); else delete e.dur; }); }
     else if (ev.target.dataset && ev.target.dataset.reg && gd && gd.reg) gd.reg[ev.target.dataset.reg] = ev.target.value;
     else if (ev.target.dataset && ev.target.dataset.bm) bmInput(ev.target, false);
