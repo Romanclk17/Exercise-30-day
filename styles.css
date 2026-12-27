@@ -1713,3 +1713,6 @@ textarea {
 .sw{color:var(--teal-t);font-weight:700}
 .adp{display:block;color:var(--teal-t);font-size:.78rem;margin-top:2px}
 .adp-note{margin:4px 0 0;font-size:.85rem;font-weight:600;color:var(--teal-t)}
+
+/* Paso 4 · día difícil */
+.btn.hard{background:transparent;border-style:dashed;color:var(--muted);font-weight:600}

@@ -261,9 +261,10 @@
     p.pains.forEach(function (id) { no = no.concat(PLAN.adapt.optOut[id] || []); });
     return PLAN.opcionales.filter(function (o) { return no.indexOf(o.n) < 0; });
   }
-  function phaseList(src, type) {
-    var l = (src[type] || []).slice(), p = db.profile; if (!p.done) return l;
-    var out = [];
+  function phaseList(src, type, extra) {
+    var l = (src[type] || []).slice(), p = db.profile, out = [];
+    (extra || []).forEach(function (id) { out = out.concat(PLAN.adapt.warmOut[id] || []); });
+    if (!p.done) return l.filter(function (f) { return out.indexOf(f[0]) < 0; });
     p.pains.forEach(function (id) { out = out.concat(PLAN.adapt.warmOut[id] || []); });
     return l.filter(function (f) { return out.indexOf(f[0]) < 0; });
   }
@@ -329,6 +330,46 @@
   }
 
   function plural(n, a, b) { return n + ' ' + (n === 1 ? a : b); }
+
+  /* ---------- Día difícil ---------- */
+  function hardHtml() {
+    var h = ui.hd, body, A = PLAN.adapt;
+    if (h.step === 'menu') {
+      body = '<p class="sub">Hay días así, y está bien. Contame qué te pasa y ajusto la sesión de hoy, sin culpa.</p>' +
+        '<div class="pchoices">' +
+        '<button type="button" class="pchoice" data-a="hshort"><b>Estoy sin energía o con poco tiempo</b><small>Versión corta de unos 10 minutos: una sola vuelta. Cuenta como sesión hecha.</small></button>' +
+        '<button type="button" class="pchoice" data-a="hpainstep"><b>Me molesta algo, pero puedo moverme</b><small>Cambio los ejercicios que cargan esa zona, solo por hoy.</small></button>' +
+        '<button type="button" class="pchoice" data-a="hhurt"><b>Siento dolor</b><small>Hoy toca descansar. Te cuento por qué.</small></button></div>';
+    } else if (h.step === 'pain') {
+      body = '<p class="sub">¿Qué zona te molesta? Podés elegir más de una. El cambio vale solo para la sesión de hoy.</p><div class="chipwrap">' +
+        A.molestias.map(function (m) {
+          var on = h.pains.indexOf(m.id) >= 0;
+          return '<button type="button" class="optchip' + (on ? ' on' : '') + '" data-a="hpain" data-v="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(m.t) + '</button>';
+        }).join('') + '</div>' +
+        '<p class="alt">Si la molestia aparece mientras te movés, parás. Más vale una sesión corta que una lesión.</p>' +
+        '<div class="row"><button type="button" class="btn primary go" data-a="hgo">Empezar sesión adaptada</button><button type="button" class="btn" data-a="hback">Volver</button></div>';
+    } else {
+      body = '<p>Con dolor no se entrena: no es un día para forzar. Descansar hoy también es parte del plan.</p>' +
+        '<ul class="bm-notes"><li>Evitá los movimientos que lo despiertan y dejá que la zona se calme.</li><li>Si dura más de unos días, va en aumento o te limita en el día a día, consultá a un profesional de la salud.</li><li>Si el dolor es muy fuerte, aparece en el pecho, con falta de aire o mareos, o después de un golpe, pedí atención médica enseguida (en Argentina, 107).</li></ul>' +
+        '<div class="row">' + (!getE(ui.day) ? '<button type="button" class="btn primary" data-a="mvopen">Mover la sesión a otro día</button>' : '') + '<button type="button" class="btn" data-a="close">Cerrar</button></div>';
+    }
+    return '<div class="sheet-bg" data-a="close"></div><div class="sheet-card plan-card">' +
+      '<div class="sheet-head"><div><span class="chip">Día difícil</span><h2>' + (h.step === 'hurt' ? 'Hoy, descanso' : 'Hoy es un día difícil') + '</h2></div><button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' + body + '</div>';
+  }
+  function hardRender() {
+    var sheet = $('#sheet'), old = $('.sheet-card', sheet), top = old ? old.scrollTop : 0;
+    sheet.setAttribute('aria-label', 'Día difícil');
+    sheet.innerHTML = hardHtml();
+    var c = $('.sheet-card', sheet); if (c) c.scrollTop = top;
+  }
+  function openHard(step) {
+    ui.hd = { step: step || 'menu', pains: [] };
+    ui.lastFocus = document.activeElement;
+    hardRender();
+    $('#sheet').hidden = false;
+    document.body.classList.add('lock');
+    var c = $('.ico2', $('#sheet')); if (c) c.focus({ preventScroll: true });
+  }
 
   /* ---------- Armá tu plan ---------- */
   function planSummary() {
@@ -477,6 +518,8 @@
         work +
         (pills ? '<div class="pills">' + pills + '</div>' : '') +
         (r.type !== 'descanso' ? '<div class="row"><button type="button" class="btn primary go" data-a="gopen">Empezar sesión guiada</button></div>' : '') +
+        (r.type !== 'descanso' && !(e && e.move) ? '<div class="row"><button type="button" class="btn hard" data-a="hopen">Hoy es un día difícil</button></div>' : '') +
+        (e && e.short ? '<p class="moved">Hiciste la versión corta de hoy. Cuenta igual: lo importante es no cortar la racha.</p>' : '') +
         vMoveRow(i) +
         (r.type !== 'descanso' ? vDur(i, r, e) : '') +
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
@@ -1298,8 +1341,11 @@
         line = 'Ya completaste tu sesión de hoy. ¡Muy bien!';
         btns = '<button type="button" class="btn primary" data-a="wday">Ver el día</button>';
       } else if (ui.mood === 'molestias') {
-        line = 'Si querés, mirá el día y decidí con calma qué hacer.';
-        btns = '<button type="button" class="btn primary" data-a="wday">Ver el día</button>';
+        line = 'Si querés, te ayudo a adaptar la sesión de hoy o a decidir con calma qué hacer.';
+        btns = '<button type="button" class="btn primary" data-a="whard">Adaptar la sesión</button><button type="button" class="btn" data-a="wday">Ver el día</button>';
+      } else if (ui.mood === 'cansado') {
+        line = 'Hoy alcanza con la versión corta: unos 10 minutos y cuenta como sesión hecha.';
+        btns = '<button type="button" class="btn primary go" data-a="wshort">Versión corta (10 min)</button><button type="button" class="btn" data-a="wgo">Rutina completa</button>';
       } else {
         line = 'Cuando quieras, empezamos tu rutina de hoy: ' + r.name + '.';
         btns = '<button type="button" class="btn primary go" data-a="wgo">Empezar mi rutina</button><button type="button" class="btn" data-a="wday">Ver el día</button>';
@@ -2007,11 +2053,29 @@
     $('#guide').hidden = false;
   }
 
-  function gdOpen() {
+  /* Día difícil: versión corta (short) y/o ejercicios adaptados solo por hoy (extra = molestias). */
+  function tempAdapt(r, pains) {
+    var p = db.profile, all = p.pains.slice();
+    pains.forEach(function (id) { if (all.indexOf(id) < 0) all.push(id); });
+    var r2 = adaptRoutine(r, 1, { equip: p.equip, days: 5, pains: all });
+    var prev = r.swaps || {}, sw = {};
+    Object.keys(prev).forEach(function (k) { if (r2.work.indexOf(k) >= 0) sw[k] = prev[k]; });
+    Object.keys(r2.swaps || {}).forEach(function (k) {
+      var q = r2.swaps[k], pv = prev[q.from];
+      sw[k] = pv ? { from: pv.from, why: pv.why.concat(q.why) } : q;
+    });
+    r2.swaps = sw;
+    return r2;
+  }
+
+  function gdOpen(short, extra) {
     var r = routineFor(ui.day);
     if (r.type === 'descanso') return;
+    if (extra && extra.length && r.checklist) r = tempAdapt(r, extra);
     gdNew(r, [], false);
+    gd.xp = extra || [];
     if (ui.mood === 'cansado') gd.rest = 60;
+    if (short) { gd.short = true; gd.laps = gd.lapsMin = gd.lapsMax = 1; gd.warm = false; gd.cool = true; gd.rest = Math.min(gd.rest, 30); }
     gdRender();
   }
 
@@ -2042,10 +2106,11 @@
         optSteps(optInfo(nm), steps);
       });
     } else {
-      (PLAN.fases[r.type] || []).forEach(function (f) { steps.push({ kind: 'timed', name: f[0], secs: f[1] * 60, hint: f[2], pk: 'general' }); });
+      (PLAN.fases[r.type] || []).forEach(function (f) { steps.push({ kind: 'timed', name: f[0], secs: gd.short ? Math.max(60, Math.round(f[1] * 30)) : f[1] * 60, hint: f[2], pk: 'general' }); });
     }
     if (r.checklist && !gd.single) {
-      var wu = gd.warm ? phaseList(PLAN.entrada, r.type) : [], cd = gd.cool ? phaseList(PLAN.calma, r.type) : [];
+      var wu = gd.warm ? phaseList(PLAN.entrada, r.type, gd.xp) : [], cd = gd.cool ? phaseList(PLAN.calma, r.type, gd.xp) : [];
+      if (gd.short) cd = cd.slice(0, 1);
       var mk = function (f, ph, j, tot) { return { kind: 'timed', name: f[0], secs: f[1], hint: f[2], pk: 'general', phase: ph, pi: j + 1, pn: tot }; };
       steps = wu.map(function (f, j) { return mk(f, 'Calentamiento', j, wu.length); }).concat(steps, cd.map(function (f, j) { return mk(f, 'Vuelta a la calma', j, cd.length); }));
     }
@@ -2207,8 +2272,10 @@
       if (r.checklist) {
         var all = r.work.every(function (x, n) { return e.ex && e.ex[n]; });
         if (!e.move) e.move = all ? 'yes' : 'part';
+        if (gd.short) e.short = true;
       } else if (!e.move) {
         e.move = 'yes';
+        if (gd.short) e.short = true;
       }
       e.dur = Math.min(600, (+e.dur || 0) + gd.mins);
     });
@@ -2287,7 +2354,7 @@
           opts += '<h3>Vueltas</h3>' + gdChips(lv, gd.laps, 'glaps', 'n', '');
         }
         opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([20, 30, 45, 60], gd.rest, 'grest', 's', ' s');
-        var wmin = Math.round(phaseList(PLAN.entrada, r.type).reduce(function (a, f) { return a + f[1]; }, 0) / 60), cmin = Math.round(phaseList(PLAN.calma, r.type).reduce(function (a, f) { return a + f[1]; }, 0) / 60);
+        var wmin = Math.round(phaseList(PLAN.entrada, r.type, gd.xp).reduce(function (a, f) { return a + f[1]; }, 0) / 60), cmin = Math.round(phaseList(PLAN.calma, r.type, gd.xp).reduce(function (a, f) { return a + f[1]; }, 0) / 60);
         if (!gd.single) opts += '<label class="switch"><input type="checkbox" data-a="gwarm"' + (gd.warm ? ' checked' : '') + '><span>Calentamiento (unos ' + wmin + ' min)</span></label>' +
           '<label class="switch"><input type="checkbox" data-a="gcool"' + (gd.cool ? ' checked' : '') + '><span>Vuelta a la calma (unos ' + cmin + ' min)</span></label>';
         opts += '<h3>Ejercicios</h3><ol class="steps">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
@@ -2561,6 +2628,15 @@
       case 'sname': db.settings.shareName = !db.settings.shareName; save(); render(true); break;
       case 'intro': introOpen(); break;
       case 'popen': openPlan(false); break;
+      case 'hopen': openHard('menu'); break;
+      case 'hshort': closeFicha(); gdOpen(true); break;
+      case 'hpainstep': ui.hd.step = 'pain'; hardRender(); break;
+      case 'hhurt': ui.hd.step = 'hurt'; hardRender(); break;
+      case 'hback': ui.hd.step = 'menu'; hardRender(); break;
+      case 'hpain': var hi = ui.hd.pains.indexOf(ds.v); if (hi >= 0) ui.hd.pains.splice(hi, 1); else ui.hd.pains.push(ds.v); hardRender(); break;
+      case 'hgo': if (!ui.hd.pains.length) { toast('Elegí al menos una zona.'); break; } var hp = ui.hd.pains.slice(); closeFicha(); gdOpen(false, hp); break;
+      case 'wshort': welcomeClose(); goToday(); render(false); gdOpen(true); break;
+      case 'whard': welcomeClose(); goToday(); render(false); openHard('menu'); break;
       case 'pskip': db.profile.skip = true; save(); closeFicha(); render(false); break;
       case 'peq': ui.pd.equip = ds.v; planRender(); break;
       case 'pdays': ui.pd.days = +ds.v; planRender(); break;

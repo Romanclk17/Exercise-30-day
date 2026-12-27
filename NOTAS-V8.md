@@ -29,3 +29,7 @@ Subir el contenido al repositorio reemplazando los archivos. No borrar el almace
 - Los ejercicios se reemplazan según reglas en `PLAN.adapt` (data.js); la lógica está en `adaptRoutine` / `adaptSet` (app.js). Una molestia nunca recibe un ejercicio que la agrave.
 - Los cambios valen desde el día en que se guardan (`profile.since`); los días ya registrados quedan como estaban.
 - 6 ejercicios nuevos con ficha y animación, aviso "Adaptado" en Hoy, modo guiado y fichas, medalla "A tu medida".
+
+## Paso 4 · Día difícil (sw v20)
+- Botón "Hoy es un día difícil" en la sesión de Hoy, y atajos desde la bienvenida (cansado → versión corta; molestias → adaptar la sesión).
+- Tres caminos: versión corta (~10 min, una vuelta, cuenta como sesión hecha; `e.short`), molestia leve (ejercicios adaptados solo por hoy con `tempAdapt`) y dolor (descanso, consejos y opción de mover la sesión).
