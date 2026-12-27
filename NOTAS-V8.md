@@ -18,3 +18,8 @@ Subir el contenido al repositorio reemplazando los archivos. No borrar el almace
 - Optimización de rendimiento (premium): sin desenfoque de fondo en tarjetas, mosaicos y figuras (se ve igual, cuesta mucho menos al desplazar); las figuras animadas solo se redibujan cuando se mueven y se frenan fuera de pantalla o con la app en segundo plano; el brillo de esfuerzo usa solo opacidad; modo liviano automático en equipos con poca memoria o pocos núcleos. Service worker: rutina30-v15.
 - Estadísticas de tiempo: el modo guiado guarda el tiempo de cada sesión (también si se cierra tras 3 minutos o más), y se puede anotar o corregir a mano en Hoy. Nueva tarjeta "Resumen del día" (tiempo, ejercicios, series anotadas, hábitos, sueño y energía), tiempo entrenado en el resumen semanal y tarjeta "Tu tiempo de entrenamiento" en Progreso. Service worker: rutina30-v16.
 - Paso 1 de la hoja de ruta: nombre o apodo opcional (saludo en bienvenida, fin de sesión y logros; en las imágenes para compartir solo si se activa), introducción de 3 pantallas la primera vez (se puede ver de nuevo en Progreso > Apariencia y ajustes), ilustraciones en las pantallas sin datos (marcas, tiempo, sueño) y mensaje de "Sin cuenta, sin servidor, sin seguimiento" con aviso de copia de seguridad. Service worker: rutina30-v17.
+
+## Paso 2 · Calentamiento y vuelta a la calma (sw v18)
+- Sesiones de fuerza: 4 pasos de calentamiento (~2 min) al inicio y 4 de vuelta a la calma (~2 min) al final, con animaciones y respiración guiada.
+- Se activan/desactivan en la pantalla previa a la guía y en Progreso > Apariencia y ajustes.
+- Datos en `PLAN.entrada` / `PLAN.calma` (data.js); 5 animaciones nuevas en anim.js.

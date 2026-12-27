@@ -280,6 +280,36 @@
     hold: [600, 800], move: 1800
   };
 
+  /* ---- Calentamiento y vuelta a la calma ---- */
+  SPECS['Marcha en el lugar'] = {
+    props: [], note: 'Subí las rodillas a una altura cómoda, con ritmo suave.',
+    A: P([100, 58], -90, [[88, 80], [116, 62]], [[100, 114], [116, 86]]),
+    B: P([100, 58], -90, [[116, 62], [88, 80]], [[116, 86], [100, 114]]),
+    hold: [0, 0], move: 700
+  };
+  SPECS['Balanceo de brazos'] = {
+    props: [], note: 'Llevá los brazos de adelante hacia atrás, sin forzar los hombros.',
+    A: P([100, 58], -90, [[134, 28], [132, 30]], [[100, 114], [96, 114]]),
+    B: P([100, 58], -90, [[70, 62], [72, 64]], [[100, 114], [96, 114]]),
+    hold: [100, 100], move: 900
+  };
+  SPECS['Sentadilla suave'] = variant('Sentadilla sin carga', {
+    B: P([88, 76], -72, [[136, 44], [134, 46]], [[102, 114], [98, 114]], [0, 0], 3),
+    hold: [200, 200], move: 1100, note: 'Bajá solo hasta la mitad y subí sin pausa.'
+  });
+  SPECS['Estiramiento de pecho'] = {
+    props: [], note: 'Abrí el pecho llevando los brazos hacia atrás. Respirá normal.',
+    A: P([100, 58], -90, [[88, 72], [86, 74]], [[100, 114], [96, 114]]),
+    B: P([100, 58], -88, [[66, 52], [68, 54]], [[100, 114], [96, 114]], [0, 0], -4),
+    hold: [700, 1800], move: 1400
+  };
+  SPECS['Estiramiento de cuádriceps'] = {
+    props: [], note: 'Llevá el pie hacia el glúteo, sin dolor. Cambiá de pierna a la mitad.',
+    A: P([100, 58], -90, [[104, 76], [102, 76]], [[100, 114], [96, 114]]),
+    B: P([100, 58], -90, [[104, 76], [80, 68]], [[100, 114], [78, 66]]),
+    hold: [600, 1900], move: 1500
+  };
+
   function addNote(host, spec) {
     if (!spec.note) return;
     var n = document.createElement('p'); n.className = 'an-note'; n.textContent = spec.note;

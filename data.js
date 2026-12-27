@@ -542,3 +542,17 @@ PLAN.rutina2[5] = Object.assign({}, PLAN.rutina[5], {
   work: ['Sentadilla con pausa', 'Press de pecho en el suelo', 'Remo', 'Puente con una pierna', 'Dead bug'],
   series: '3 vueltas · 8–12 repeticiones'
 });
+
+/* ---------- Calentamiento y vuelta a la calma (sesiones de fuerza) ---------- */
+PLAN.entrada = { fuerza: [
+  ['Marcha en el lugar', 40, 'Subí las rodillas a una altura cómoda y movés los brazos suave. Tiene que ser liviano: podés hablar sin ahogarte.'],
+  ['Balanceo de brazos', 30, 'Llevá los brazos de adelante hacia atrás, con el torso quieto y sin forzar los hombros.'],
+  ['Gato-camello', 30, 'En cuatro apoyos, redondeá y estirá la espalda despacio, al ritmo de tu respiración.'],
+  ['Sentadilla suave', 30, 'Bajá solo hasta la mitad y subí sin pausa, para entrar en calor las piernas.']
+] };
+PLAN.calma = { fuerza: [
+  ['Respiración profunda', 40, 'Inhalá por la nariz contando hasta 4 y soltá el aire despacio. Dejá que el pulso baje.'],
+  ['Estiramiento de cuádriceps', 30, 'Llevá un pie hacia el glúteo, con apoyo en una pared si lo necesitás. Quince segundos por pierna, sin dolor.'],
+  ['Estiramiento de pecho', 30, 'Entrelazá las manos atrás y abrí el pecho. Respirá normal, sin rebotes.'],
+  ['Estiramiento de cadera', 40, 'Sostené la posición cómoda, sin rebotes, y respirá hondo.']
+] };

@@ -38,7 +38,7 @@
     if (o && o.hold && typeof o.hold === 'object') Object.keys(o.hold).forEach(function (k) { if (typeof o.hold[k] === 'number') h[k] = o.hold[k]; });
     var th = o && (o.theme === 'light' || o.theme === 'dark') ? o.theme : 'auto';
     var nm = o && typeof o.name === 'string' ? o.name.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
-    return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false), name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName) };
+    return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false), name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName), warm: !(o && o.warm === false), cool: !(o && o.cool === false) };
   }
 
   function normBody(o) {
@@ -1100,6 +1100,8 @@
       '<label class="switch"><input type="checkbox" data-a="sname"' + (db.settings.shareName ? ' checked' : '') + '><span>Mostrar mi nombre en las imágenes para compartir</span></label>' +
       '<button type="button" class="link" data-a="intro">Ver la introducción de nuevo</button>' +
       '<label class="switch"><input type="checkbox" data-a="swelcome"' + (db.settings.welcome ? ' checked' : '') + '><span>Mensaje de bienvenida al abrir la app</span></label>' +
+      '<label class="switch"><input type="checkbox" data-a="swarm"' + (db.settings.warm ? ' checked' : '') + '><span>Calentamiento en las sesiones de fuerza</span></label>' +
+      '<label class="switch"><input type="checkbox" data-a="scool"' + (db.settings.cool ? ' checked' : '') + '><span>Vuelta a la calma en las sesiones de fuerza</span></label>' +
       '<label class="switch"><input type="checkbox" data-a="sphr"' + (db.settings.phrases ? ' checked' : '') + '><span>Frases motivadoras en el modo guiado</span></label></section>';
   }
 
@@ -1847,7 +1849,7 @@
   function gdNew(r, steps, single) {
     var lp = lapsOf(r);
     tmReset();
-    gd = { day: ui.day, r: r, i: -1, laps: lp[0], lapsMin: lp[0], lapsMax: lp[1], rest: tm.rest, steps: steps || [], run: false, endAt: 0, left: 0, total: 1, t0: Date.now(), armed: false, hp: null, hsel: 0, lastBeep: 0, used: {}, single: !!single, nopt: 0 };
+    gd = { day: ui.day, r: r, i: -1, laps: lp[0], lapsMin: lp[0], lapsMax: lp[1], rest: tm.rest, steps: steps || [], run: false, endAt: 0, left: 0, total: 1, t0: Date.now(), armed: false, hp: null, hsel: 0, lastBeep: 0, used: {}, single: !!single, nopt: 0, warm: db.settings.warm, cool: db.settings.cool };
     ui.lastFocus = document.activeElement;
     document.body.classList.add('lock');
     $('#guide').hidden = false;
@@ -1889,6 +1891,11 @@
       });
     } else {
       (PLAN.fases[r.type] || []).forEach(function (f) { steps.push({ kind: 'timed', name: f[0], secs: f[1] * 60, hint: f[2], pk: 'general' }); });
+    }
+    if (r.checklist && !gd.single) {
+      var wu = gd.warm ? (PLAN.entrada[r.type] || []) : [], cd = gd.cool ? (PLAN.calma[r.type] || []) : [];
+      var mk = function (f, ph, j, tot) { return { kind: 'timed', name: f[0], secs: f[1], hint: f[2], pk: 'general', phase: ph, pi: j + 1, pn: tot }; };
+      steps = wu.map(function (f, j) { return mk(f, 'Calentamiento', j, wu.length); }).concat(steps, cd.map(function (f, j) { return mk(f, 'Vuelta a la calma', j, cd.length); }));
     }
     var exIdx = [];
     steps.forEach(function (s, j) { if (s.kind === 'ex') exIdx.push(j); });
@@ -2128,6 +2135,9 @@
           opts += '<h3>Vueltas</h3>' + gdChips(lv, gd.laps, 'glaps', 'n', '');
         }
         opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([20, 30, 45, 60], gd.rest, 'grest', 's', ' s');
+        var wmin = Math.round((PLAN.entrada[r.type] || []).reduce(function (a, f) { return a + f[1]; }, 0) / 60), cmin = Math.round((PLAN.calma[r.type] || []).reduce(function (a, f) { return a + f[1]; }, 0) / 60);
+        if (!gd.single) opts += '<label class="switch"><input type="checkbox" data-a="gwarm"' + (gd.warm ? ' checked' : '') + '><span>Calentamiento (unos ' + wmin + ' min)</span></label>' +
+          '<label class="switch"><input type="checkbox" data-a="gcool"' + (gd.cool ? ' checked' : '') + '><span>Vuelta a la calma (unos ' + cmin + ' min)</span></label>';
         opts += '<h3>Ejercicios</h3><ol class="steps">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
         var oc = chosenOpts(gd.day);
         opts += '<h3>Opcionales (al final)</h3><div class="chipwrap">' + PLAN.opcionales.map(function (o) {
@@ -2181,7 +2191,7 @@
         var meta = s.opt
           ? '<span class="chip">Opcional</span>'
           : '<span class="chip">Vuelta ' + s.lap + ' de ' + gd.laps + '</span><span class="chip n">Ejercicio ' + (s.n + 1) + ' de ' + r.work.length + '</span>';
-        var q1 = (i === 0 && !s.opt && !gd.single) ? quote(qt(s, 'inicio')) : '';
+        var q1 = (i === gd.steps.findIndex(function (z) { return z.kind === 'ex'; }) && !s.opt && !gd.single) ? quote(qt(s, 'inicio')) : '';
         body = '<div class="g-body t-' + r.type + '"><div class="g-meta">' + meta + '</div>' +
           '<h2 class="g-title">' + esc(x) + '</h2>' + (f ? '<p class="sub">' + esc(f.m) + '</p>' : '') +
           (window.Anim && Anim.has(fk) ? '<div class="an-box sm" data-anim="' + esc(fk) + '"></div>' : '') +
@@ -2198,13 +2208,17 @@
       if (!nx) nextTxt = 'Fin de la sesión';
       else if (nx.kind === 'ex') nextTxt = esc(stepLabel(nx)) + (nx.opt ? '' : ' · vuelta ' + nx.lap + ' de ' + gd.laps);
       else nextTxt = esc(nx.name);
-      body = '<div class="g-body t-' + r.type + ' g-rest"><span class="chip">' + (isRest ? (s.side ? 'Cambio de lado' : 'Pausa') : 'Fase ' + (i + 1) + ' de ' + n) + '</span>' +
-        (isRest ? '' : '<h2 class="g-title">' + esc(s.name) + '</h2><p class="sub">' + esc(s.hint) + '</p>') +
+      var tchip = isRest ? (s.side ? 'Cambio de lado' : 'Pausa') : (s.phase ? s.phase + ' · ' + s.pi + ' de ' + s.pn : 'Fase ' + (i + 1) + ' de ' + n);
+      var tart = (!isRest && s.phase)
+        ? (s.name === 'Respiración profunda' ? '<div class="breath" aria-hidden="true"><i></i></div>' : (window.Anim && Anim.has(s.name) ? '<div class="an-box sm" data-anim="' + esc(s.name) + '"></div>' : ''))
+        : '';
+      body = '<div class="g-body t-' + r.type + ' g-rest"><span class="chip">' + tchip + '</span>' +
+        (isRest ? '' : '<h2 class="g-title">' + esc(s.name) + '</h2><p class="sub">' + esc(s.hint) + '</p>' + tart) +
         gRing() + quote(qt(s, s.pk || 'general')) +
         '<p class="g-next">Sigue: <b>' + nextTxt + '</b></p>' +
         '<div class="g-actions"><div class="row2">' + (isRest ? '<button type="button" class="btn" data-a="gplus">+15 s</button>' : '') +
         '<button type="button" class="btn" data-a="gpause">' + (gd.run ? 'Pausar' : 'Seguir') + '</button></div>' +
-        '<button type="button" class="g-big g-focus" data-a="gskip">' + (isRest ? 'Saltar pausa' : 'Siguiente fase') + '</button></div></div>';
+        '<button type="button" class="g-big g-focus" data-a="gskip">' + (isRest ? 'Saltar pausa' : (s.phase ? 'Siguiente' : 'Siguiente fase')) + '</button></div></div>';
     }
     return '<div class="g-wrap">' + top + exit + body + '</div>';
   }
@@ -2397,6 +2411,10 @@
       case 'inext': ui.intro = Math.min(2, ui.intro + 1); introRender(); break;
       case 'iprev': ui.intro = Math.max(0, ui.intro - 1); introRender(); break;
       case 'idone': introDone(); break;
+      case 'gwarm': gd.warm = !gd.warm; db.settings.warm = gd.warm; save(); gdRender(); break;
+      case 'gcool': gd.cool = !gd.cool; db.settings.cool = gd.cool; save(); gdRender(); break;
+      case 'swarm': db.settings.warm = !db.settings.warm; save(); render(true); break;
+      case 'scool': db.settings.cool = !db.settings.cool; save(); render(true); break;
       case 'swelcome': db.settings.welcome = !db.settings.welcome; save(); render(true); break;
       case 'sphr': db.settings.phrases = !db.settings.phrases; save(); render(true); break;
       case 'wmood': ui.mood = ds.m; welcomeRender(); break;
