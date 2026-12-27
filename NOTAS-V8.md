@@ -23,3 +23,9 @@ Subir el contenido al repositorio reemplazando los archivos. No borrar el almace
 - Sesiones de fuerza: 4 pasos de calentamiento (~2 min) al inicio y 4 de vuelta a la calma (~2 min) al final, con animaciones y respiración guiada.
 - Se activan/desactivan en la pantalla previa a la guía y en Progreso > Apariencia y ajustes.
 - Datos en `PLAN.entrada` / `PLAN.calma` (data.js); 5 animaciones nuevas en anim.js.
+
+## Paso 3 · Plan adaptable (sw v19)
+- Pantalla "Armá tu plan": equipamiento (sin elementos / mancuernas o botellas / gimnasio), 3–5 días por semana y molestias (rodillas, espalda, hombros, muñecas). Se abre sola tras la introducción, desde la tarjeta de Hoy y desde Ajustes.
+- Los ejercicios se reemplazan según reglas en `PLAN.adapt` (data.js); la lógica está en `adaptRoutine` / `adaptSet` (app.js). Una molestia nunca recibe un ejercicio que la agrave.
+- Los cambios valen desde el día en que se guardan (`profile.since`); los días ya registrados quedan como estaban.
+- 6 ejercicios nuevos con ficha y animación, aviso "Adaptado" en Hoy, modo guiado y fichas, medalla "A tu medida".

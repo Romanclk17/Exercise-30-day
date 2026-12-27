@@ -310,6 +310,48 @@
     hold: [600, 1900], move: 1500
   };
 
+  /* ---- Paso 3: ejercicios del plan adaptable ---- */
+  SPECS['Buenos días sin carga'] = variant('Peso muerto rumano liviano', {
+    db: null, note: 'Llevá la cadera hacia atrás con la espalda recta. No es una sentadilla.',
+    A: P([100, 58], -90, [[106, 34], [104, 34]], [[100, 114], [97, 114]]),
+    B: P([76, 62], -25, [[111, 57], [109, 57]], [[96, 114], [93, 114]], [0, 0], 22)
+  });
+  SPECS['Sentadilla goblet'] = variant('Sentadilla sin carga', {
+    db: 'near', note: 'La pesa va pegada al pecho, con los codos hacia abajo.',
+    A: P([100, 58], -90, [[112, 34], [112, 34]], [[100, 114], [96, 114]]),
+    B: P([78, 84], -55, [[112, 66], [112, 66]], [[104, 114], [100, 114]], [0, 0], 5)
+  });
+  SPECS['Remo en polea baja'] = {
+    props: ['M44 104H86', 'M122 92V118', 'M188 36V118'],
+    note: 'Tirá hacia el abdomen juntando los omóplatos. El torso casi no se mueve.',
+    A: P([64, 100], -90, [[100, 66], [98, 66]], [[118, 108], [114, 108]], [0, 0], 4),
+    B: P([64, 100], -97, [[78, 78], [76, 78]], [[118, 108], [114, 108]], [0, 0], 4),
+    hold: [500, 700], move: 1400
+  };
+  SPECS['Press de pecho en banco'] = {
+    props: ['M38 109H112', 'M46 109V118', 'M104 109V118'], db: 'both',
+    note: 'Bajá en 2 o 3 segundos y empujá sin trabar los codos.',
+    A: P([96, 105], 180, [[60, 68], [58, 68]], [[124, 116], [120, 116]], [0, 0], 0),
+    B: P([96, 105], 180, [[62, 88], [60, 88]], [[124, 116], [120, 116]], [0, 0], 0),
+    hold: [500, 400], move: 1300
+  };
+  SPECS['Sentadilla corta con apoyo'] = variant('Sentadilla suave', {
+    props: ['M118 54H190', 'M126 54V118', 'M184 54V118'],
+    note: 'Bajá solo hasta donde te sientas cómodo. Las manos ayudan al equilibrio.',
+    A: P([100, 58], -90, [[124, 54], [122, 54]], [[100, 114], [96, 114]]),
+    B: P([90, 74], -76, [[124, 54], [122, 54]], [[102, 114], [98, 114]], [0, 0], 3),
+    hold: [300, 400], move: 1400
+  });
+  (function () {
+    var ank = [70, 114], a = straight(ank, 32), b = straight(ank, 48);
+    SPECS['Flexiones en pared'] = {
+      props: ['M154 -10V118'], note: 'Cuerpo en línea recta. Cuanto más cerca de la pared, más fácil.',
+      A: P(a.hip, a.tor, [[150, 40], [148, 40]], [ank, [ank[0] - 3, ank[1]]], [0, 0], 10),
+      B: P(b.hip, b.tor, [[150, 40], [148, 40]], [ank, [ank[0] - 3, ank[1]]], [0, 0], 10),
+      hold: [500, 400], move: 1300
+    };
+  })();
+
   function addNote(host, spec) {
     if (!spec.note) return;
     var n = document.createElement('p'); n.className = 'an-note'; n.textContent = spec.note;

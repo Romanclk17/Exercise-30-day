@@ -556,3 +556,124 @@ PLAN.calma = { fuerza: [
   ['Estiramiento de pecho', 30, 'Entrelazá las manos atrás y abrí el pecho. Respirá normal, sin rebotes.'],
   ['Estiramiento de cadera', 40, 'Sostené la posición cómoda, sin rebotes, y respirá hondo.']
 ] };
+
+/* ---------- Paso 3 · Plan adaptable ---------- */
+PLAN.fichas['Buenos días sin carga'] = {
+  t: 'fuerza', m: 'Glúteos y parte posterior',
+  pasos: ['Parate con los pies al ancho de la cadera y las manos cruzadas sobre el pecho.', 'Flexioná apenas las rodillas y llevá la cadera hacia atrás, con la espalda larga y recta.', 'Bajá el torso hasta sentir un estiramiento atrás de los muslos, sin redondear la espalda.', 'Volvé a pararte empujando el piso y apretando los glúteos arriba.'],
+  errores: ['Redondear la espalda.', 'Doblar las rodillas como en una sentadilla.', 'Bajar más de lo que permite tu espalda.', 'Mirar hacia arriba y tensar el cuello.'],
+  facil: 'Bajá menos y apoyá las manos en los muslos.', dificil: 'Bajá en 3 segundos y pausá 2 segundos abajo.',
+  frena: 'Si sentís dolor en la zona lumbar, hacé un recorrido más corto.'
+};
+PLAN.fichas['Sentadilla goblet'] = {
+  t: 'fuerza', m: 'Piernas y glúteos',
+  pasos: ['Sostené una mancuerna o pesa rusa contra el pecho con las dos manos, con los codos hacia abajo.', 'Parate con los pies al ancho de los hombros y las puntas apenas hacia afuera.', 'Bajá llevando la cadera hacia atrás y las rodillas hacia afuera, con el pecho erguido.', 'Empujá el piso con todo el pie para subir y exhalá al subir.'],
+  errores: ['Rodillas que se van hacia adentro.', 'Talones que se despegan del piso.', 'Que el peso te tire el torso hacia adelante.', 'Rebotar abajo.'],
+  facil: 'Usá menos peso o sentate en un banco antes de volver a subir.', dificil: 'Pausá 2 a 3 segundos abajo o usá un peso mayor.',
+  frena: 'Si sentís dolor en las rodillas, bajá menos.'
+};
+PLAN.fichas['Remo en polea baja'] = {
+  t: 'fuerza', m: 'Espalda y brazos',
+  pasos: ['Sentate en la máquina con los pies apoyados y las rodillas apenas flexionadas. Agarrá el mango con los brazos estirados.', 'Sacá pecho y mantené la espalda recta, sin inclinarte hacia atrás.', 'Tirá del mango hacia el abdomen llevando los codos hacia atrás y juntando los omóplatos.', 'Volvé despacio hasta estirar los brazos, sin soltar el control.'],
+  errores: ['Balancear el torso para ayudarte.', 'Encoger los hombros hacia las orejas.', 'Usar tanto peso que no puedas controlar la vuelta.', 'Redondear la espalda al estirar.'],
+  facil: 'Usá menos carga o hacé un recorrido más corto.', dificil: 'Pausá 2 segundos con los codos atrás o bajá la vuelta en 3 segundos.',
+  frena: 'Si sentís dolor en la espalda baja, bajá la carga y mantené el torso firme.'
+};
+PLAN.fichas['Press de pecho en banco'] = {
+  t: 'fuerza', m: 'Pecho, hombros y tríceps',
+  pasos: ['Acostate en un banco plano con los pies firmes en el piso y una mancuerna en cada mano, a la altura del pecho.', 'Mantené los codos a unos 45 grados del cuerpo, no abiertos del todo.', 'Empujá las mancuernas hacia arriba hasta estirar los brazos, sin trabar los codos.', 'Bajá en 2 o 3 segundos hasta sentir el estiramiento del pecho.'],
+  errores: ['Arquear mucho la espalda.', 'Abrir los codos en cruz.', 'Soltar las mancuernas de golpe abajo.', 'Elegir un peso que no controlás.'],
+  facil: 'Usá menos peso o volvé al press de pecho en el suelo.', dificil: 'Pausá 1 segundo abajo o bajá en 3 segundos.',
+  nota: 'Si entrenás con cargas altas, pedí que alguien te asista.',
+  frena: 'Si sentís dolor en los hombros, acortá el recorrido o bajá el peso.'
+};
+PLAN.fichas['Sentadilla corta con apoyo'] = {
+  t: 'fuerza', m: 'Piernas y glúteos',
+  pasos: ['Parate frente a una mesada o al respaldo de una silla firme y apoyá las manos.', 'Poné los pies al ancho de los hombros y mantené el pecho erguido.', 'Flexioná las rodillas solo hasta donde te sientas cómodo, llevando la cadera hacia atrás.', 'Empujá el piso para subir, sin trabar las rodillas arriba.'],
+  errores: ['Bajar más de lo que tu rodilla tolera.', 'Rodillas que se van hacia adentro.', 'Colgarte de los brazos en vez de usar las piernas.', 'Despegar los talones.'],
+  facil: 'Bajá apenas unos centímetros y subí.', dificil: 'Bajá un poco más si no hay molestia, o sumá una pausa de 2 segundos.',
+  nota: 'Es una versión pensada para cuidar las rodillas: no busques profundidad.',
+  frena: 'Si sentís dolor punzante en la rodilla, parás y probá con elevación de talones.'
+};
+PLAN.fichas['Flexiones en pared'] = {
+  t: 'fuerza', m: 'Pecho, hombros y tríceps',
+  pasos: ['Parate a un paso de la pared y apoyá las manos a la altura de los hombros, un poco más abiertas que ellos.', 'Mantené el cuerpo en una línea recta, con el abdomen firme.', 'Flexioná los codos y acercá el pecho a la pared, sin abrirlos del todo.', 'Empujá para volver, sin trabar los codos.'],
+  errores: ['Quebrar la cadera hacia atrás.', 'Abrir los codos hacia los costados.', 'Acercar mucho la cabeza y no el pecho.', 'Hacer un recorrido muy corto.'],
+  facil: 'Acercá los pies a la pared.', dificil: 'Alejá un poco los pies o pasá a flexiones inclinadas en una mesada.',
+  nota: 'Si te molestan las muñecas, probá apoyando los puños cerrados.',
+  frena: 'Si sentís dolor en muñecas u hombros, acortá el recorrido.'
+};
+PLAN.registro.peso.push('Sentadilla goblet', 'Remo en polea baja', 'Press de pecho en banco');
+PLAN.registro.reps.push('Buenos días sin carga', 'Sentadilla corta con apoyo', 'Flexiones en pared');
+
+/* Reemplazos por equipamiento y por molestia. Cada valor es una lista de opciones, en orden de preferencia. */
+PLAN.adapt = {
+  equipos: [
+    { id: 'none', t: 'Sin elementos', d: 'Solo tu cuerpo, una silla y una pared.' },
+    { id: 'light', t: 'Mancuernas o botellas', d: 'Algo liviano para sostener: mancuernas, botellas con agua o una mochila.' },
+    { id: 'gym', t: 'Gimnasio', d: 'Mancuernas, banco y poleas.' }
+  ],
+  molestias: [
+    { id: 'knees', t: 'Rodillas', tip: 'Se achican los recorridos de las piernas y se evitan las zancadas. Si duele al subir escaleras o al agacharte, consultalo con un profesional.' },
+    { id: 'back', t: 'Espalda baja', tip: 'Se evitan las bisagras de cadera y las extensiones de espalda. Priorizá la técnica y el abdomen firme.' },
+    { id: 'shoulders', t: 'Hombros', tip: 'Se sacan los press sobre la cabeza y se suavizan las flexiones. Evitá los movimientos que pellizcan.' },
+    { id: 'wrists', t: 'Muñecas', tip: 'Se reemplazan las flexiones y los apoyos de manos por versiones con la pared o sin apoyo de manos.' }
+  ],
+  equip: {
+    none: {
+      'Remo con mancuerna': ['Superman', 'Bird-dog', 'Dead bug'],
+      'Peso muerto rumano liviano': ['Buenos días sin carga'],
+      'Press de hombros liviano': ['Plancha lateral', 'Superman', 'Puente de glúteos', 'Elevación de talones'],
+      'Press de pecho en el suelo': ['Flexiones inclinadas', 'Flexiones con superficie baja']
+    },
+    gym: {
+      'Sentadilla a silla': ['Sentadilla goblet'],
+      'Sentadilla sin carga': ['Sentadilla goblet'],
+      'Sentadilla con pausa': ['Sentadilla goblet'],
+      'Remo con mancuerna': ['Remo en polea baja'],
+      'Press de pecho en el suelo': ['Press de pecho en banco']
+    }
+  },
+  pain: {
+    knees: {
+      'Sentadilla a silla': ['Sentadilla corta con apoyo', 'Elevación de talones', 'Puente de glúteos'],
+      'Sentadilla sin carga': ['Sentadilla corta con apoyo', 'Elevación de talones', 'Puente de glúteos'],
+      'Sentadilla con pausa': ['Sentadilla corta con apoyo', 'Elevación de talones', 'Puente de glúteos'],
+      'Sentadilla goblet': ['Sentadilla corta con apoyo', 'Elevación de talones', 'Puente de glúteos'],
+      'Zancada asistida': ['Elevación de talones', 'Puente de glúteos', 'Puente con una pierna'],
+      'Zancada con pausa': ['Elevación de talones', 'Puente de glúteos', 'Puente con una pierna']
+    },
+    back: {
+      'Peso muerto rumano liviano': ['Puente de glúteos', 'Puente con una pierna', 'Elevación de cadera'],
+      'Peso muerto a una pierna': ['Puente de glúteos', 'Puente con una pierna', 'Elevación de cadera'],
+      'Buenos días sin carga': ['Puente de glúteos', 'Puente con una pierna', 'Elevación de cadera'],
+      'Superman': ['Bird-dog', 'Dead bug']
+    },
+    shoulders: {
+      'Press de hombros liviano': ['Curl de bíceps liviano', 'Superman', 'Puente de glúteos'],
+      'Flexiones inclinadas': ['Flexiones en pared'],
+      'Flexiones con superficie baja': ['Flexiones en pared']
+    },
+    wrists: {
+      'Flexiones inclinadas': ['Flexiones en pared'],
+      'Flexiones con superficie baja': ['Flexiones en pared'],
+      'Bird-dog': ['Dead bug', 'Superman'],
+      'Bird-dog con pausa': ['Dead bug', 'Superman']
+    }
+  },
+  orden: ['knees', 'back', 'shoulders', 'wrists'],
+  /* Opcionales y pasos de calentamiento o calma que se sacan según el perfil. */
+  optOut: {
+    none: ['Curl de bíceps liviano', 'Elevación lateral liviana'],
+    back: ['Superman'],
+    shoulders: ['Elevación lateral liviana', 'Plancha lateral'],
+    wrists: ['Plancha lateral']
+  },
+  warmOut: {
+    knees: ['Sentadilla suave', 'Estiramiento de cuádriceps'],
+    wrists: ['Gato-camello']
+  },
+  /* Días por semana: qué días pasan a ser de descanso (0 = domingo ... 6 = sábado). */
+  diasOff: { 5: [], 4: [4], 3: [2, 4] },
+  porque: { none: 'sin elementos', gym: 'gimnasio', knees: 'rodillas', back: 'espalda', shoulders: 'hombros', wrists: 'muñecas' }
+};

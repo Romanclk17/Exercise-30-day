@@ -25,7 +25,7 @@
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
-  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false, app: true }, block: 1, b1: '', seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true }, body: { on: false, h: null, list: [] }, over: {}, ach: {}, rec: { hold: {}, pr: 0 }, log: {} };
+  var db = { start: PLAN.defaultStart, days: {}, shop: {}, reminder: { time: '18:00', rest: false, app: true }, block: 1, b1: '', seenWeek: 0, settings: { phrases: true, hold: {}, theme: 'auto', welcome: true }, body: { on: false, h: null, list: [] }, over: {}, ach: {}, rec: { hold: {}, pr: 0 }, log: {}, profile: { done: false, equip: 'light', days: 5, pains: [], since: '', skip: false } };
   var ui = { tab: 'hoy', day: 1, week: 1, mdow: new Date().getDay(), armed: false, deferred: null, pop: null, celebrate: false };
   var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
 
@@ -39,6 +39,17 @@
     var th = o && (o.theme === 'light' || o.theme === 'dark') ? o.theme : 'auto';
     var nm = o && typeof o.name === 'string' ? o.name.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
     return { phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false), name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName), warm: !(o && o.warm === false), cool: !(o && o.cool === false) };
+  }
+
+  function normProfile(o) {
+    var p = { done: false, equip: 'light', days: 5, pains: [], since: '', skip: false };
+    if (!o || typeof o !== 'object') return p;
+    p.done = o.done === true; p.skip = o.skip === true;
+    if (o.equip === 'none' || o.equip === 'gym') p.equip = o.equip;
+    if (o.days === 3 || o.days === 4) p.days = o.days;
+    if (Array.isArray(o.pains)) PLAN.adapt.orden.forEach(function (k) { if (o.pains.indexOf(k) >= 0) p.pains.push(k); });
+    p.since = /^\d{4}-\d{2}-\d{2}$/.test(o.since || '') ? o.since : '';
+    return p;
   }
 
   function normBody(o) {
@@ -153,7 +164,7 @@
           db.settings = normSettings(o.settings);
           db.block = o.block === 2 ? 2 : 1; db.b1 = DKEY.test(o.b1 || '') ? o.b1 : '';
           db.body = normBody(o.body);
-          db.over = normOver(o.over); db.ach = normAch(o.ach); db.rec = normRec(o.rec); db.log = normLog(o.log);
+          db.over = normOver(o.over); db.ach = normAch(o.ach); db.rec = normRec(o.rec); db.log = normLog(o.log); db.profile = normProfile(o.profile);
         }
         return;
       }
@@ -193,7 +204,69 @@
 
   function dowFor(i) { var o = db.over[key(dayDate(i))]; return o ? o.r : dayDate(i).getDay(); }
   function blockRoutines() { return db.block === 2 && PLAN.rutina2 ? PLAN.rutina2 : PLAN.rutina; }
-  function routineFor(i) { return blockRoutines()[dowFor(i)]; }
+  /* ---------- Plan adaptable: equipamiento, días por semana y molestias ---------- */
+  function weightEx(n) { return (PLAN.registro.peso || []).indexOf(n) >= 0; }
+  function adaptRoutine(r, dow, p) {
+    var A = PLAN.adapt;
+    if (r.type !== 'descanso' && (A.diasOff[p.days] || []).indexOf(dow) >= 0) {
+      var d = JSON.parse(JSON.stringify(PLAN.rutina[0])); d.adapted = true; return d;
+    }
+    if (!r.checklist) return r;
+    var o = Object.assign({}, r), work = r.work.slice(), swaps = {}, stages = [], banned = [];
+    p.pains.forEach(function (id) { banned = banned.concat(A.optOut[id] || []); });
+    if (p.equip !== 'light' && A.equip[p.equip]) stages.push([A.equip[p.equip], p.equip]);
+    A.orden.forEach(function (id) { if (p.pains.indexOf(id) >= 0) stages.push([A.pain[id], id]); });
+    stages.forEach(function (st) {
+      for (var j = 0; j < work.length; j++) {
+        var x = work[j], opts = st[0][PLAN.alias[x] || x];
+        if (!opts) continue;
+        for (var q = 0; q < opts.length; q++) {
+          var c = opts[q];
+          if (work.indexOf(c) >= 0 || banned.indexOf(c) >= 0 || (p.equip === 'none' && weightEx(c))) continue;
+          var prev = swaps[x]; delete swaps[x];
+          swaps[c] = { from: prev ? prev.from : x, why: (prev ? prev.why : []).concat(st[1]) };
+          work[j] = c;
+          break;
+        }
+      }
+    });
+    o.work = work; o.swaps = swaps;
+    return o;
+  }
+  var adCache = { k: '', v: null };
+  function adaptSet() {
+    var p = db.profile, k = db.block + '|' + p.equip + '|' + p.days + '|' + p.pains.join(',');
+    if (adCache.v && adCache.k === k) return adCache.v;
+    var base = blockRoutines(), out = {};
+    Object.keys(base).forEach(function (d) { out[d] = adaptRoutine(base[d], +d, p); });
+    adCache = { k: k, v: out };
+    return out;
+  }
+  function profileOn(i) { var p = db.profile; return !!p && p.done && key(dayDate(i)) >= (p.since || ''); }
+  function routineFor(i) { var dw = dowFor(i); return (profileOn(i) ? adaptSet() : blockRoutines())[dw]; }
+  function planRoutines() { return db.profile.done ? adaptSet() : blockRoutines(); }
+  function swapWhy(sw) { return sw.why.map(function (id) { return PLAN.adapt.porque[id]; }).join(' y '); }
+  function swapTag(r, x) {
+    var sw = r && r.swaps && r.swaps[x];
+    return sw ? '<small class="sub adp">Adaptado (' + esc(swapWhy(sw)) + '): reemplaza a ' + esc(PLAN.alias[sw.from] || sw.from) + '</small>' : '';
+  }
+  function swapFor(name) {
+    var rs = planRoutines(), ks = Object.keys(rs);
+    for (var n = 0; n < ks.length; n++) { var sw = rs[ks[n]].swaps; if (sw && sw[name]) return sw[name]; }
+    return null;
+  }
+  function optList() {
+    var p = db.profile; if (!p.done) return PLAN.opcionales;
+    var no = (p.equip === 'none' ? PLAN.adapt.optOut.none : []).slice();
+    p.pains.forEach(function (id) { no = no.concat(PLAN.adapt.optOut[id] || []); });
+    return PLAN.opcionales.filter(function (o) { return no.indexOf(o.n) < 0; });
+  }
+  function phaseList(src, type) {
+    var l = (src[type] || []).slice(), p = db.profile; if (!p.done) return l;
+    var out = [];
+    p.pains.forEach(function (id) { out = out.concat(PLAN.adapt.warmOut[id] || []); });
+    return l.filter(function (f) { return out.indexOf(f[0]) < 0; });
+  }
   function idxOfKey(k) { for (var n = 1; n <= TOTAL; n++) if (key(dayDate(n)) === k) return n; return 0; }
 
   function getE(i) { return db.days[key(dayDate(i))] || null; }
@@ -257,6 +330,80 @@
 
   function plural(n, a, b) { return n + ' ' + (n === 1 ? a : b); }
 
+  /* ---------- Armá tu plan ---------- */
+  function planSummary() {
+    var p = db.profile;
+    if (!p.done) return 'Plan estándar: 5 días con mancuernas o botellas, sin molestias. Podés adaptarlo a tu equipamiento, tus días y tus molestias.';
+    var eq = PLAN.adapt.equipos.filter(function (x) { return x.id === p.equip; })[0].t;
+    return eq + ' · ' + p.days + ' días por semana' + (p.pains.length ? ' · cuidando ' + p.pains.map(function (id) { return PLAN.adapt.porque[id]; }).join(', ') : '');
+  }
+  function vPlanCard() {
+    var p = db.profile;
+    if (p.done) return '<p class="plan-line">Tu plan: <b>' + esc(planSummary()) + '</b> <button type="button" class="link" data-a="popen">Cambiar</button></p>';
+    if (p.skip) return '';
+    return '<section class="card plan-cta"><span class="chip">Nuevo</span><h2>Armá tu plan a medida</h2>' +
+      '<p class="sub">Contanos qué tenés a mano, cuántos días querés entrenar y si hay alguna molestia. La app cambia los ejercicios por vos.</p>' +
+      '<div class="row"><button type="button" class="btn primary go" data-a="popen">Personalizar</button><button type="button" class="btn" data-a="pskip">Ahora no</button></div></section>';
+  }
+  var DAYTXT = { 5: 'Fuerza tres días, ciclismo y recuperación activa. El sábado sigue siendo opcional.', 4: 'Se saca la recuperación activa del jueves y queda como descanso.', 3: 'Solo las tres sesiones de fuerza (lunes, miércoles y viernes). Martes y jueves son de descanso.' };
+  function planHtml() {
+    var d = ui.pd, A = PLAN.adapt, base = blockRoutines();
+    var eq = A.equipos.map(function (x) {
+      return '<button type="button" class="pchoice' + (d.equip === x.id ? ' on' : '') + '" data-a="peq" data-v="' + x.id + '" aria-pressed="' + (d.equip === x.id) + '"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></button>';
+    }).join('');
+    var dy = [3, 4, 5].map(function (n) {
+      return '<button type="button" class="dchip' + (d.days === n ? ' on' : '') + '" data-a="pdays" data-v="' + n + '" aria-pressed="' + (d.days === n) + '">' + n + ' días</button>';
+    }).join('');
+    var pn = A.molestias.map(function (m) {
+      var on = d.pains.indexOf(m.id) >= 0;
+      return '<button type="button" class="optchip' + (on ? ' on' : '') + '" data-a="ppain" data-v="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(m.t) + '</button>';
+    }).join('');
+    var tips = A.molestias.filter(function (m) { return d.pains.indexOf(m.id) >= 0; }).map(function (m) { return '<p class="alt"><b>' + esc(m.t) + ':</b> ' + esc(m.tip) + '</p>'; }).join('');
+    var week = PLAN.orden.map(function (dow) {
+      var r = adaptRoutine(base[dow], dow, d), w = '';
+      if (r.checklist) w = '<small class="sub">' + r.work.map(function (x) { return r.swaps && r.swaps[x] ? '<span class="sw">' + esc(x) + '</span>' : esc(x); }).join(' · ') + '</small>';
+      return '<li><b>' + PLAN.diasCorto[dow] + '</b><span>' + esc(r.name) + w + '</span></li>';
+    }).join('');
+    var anyLogged = Object.keys(db.days).some(function (k) { return isLogged(db.days[k]); });
+    return '<div class="sheet-bg" data-a="close"></div><div class="sheet-card plan-card">' +
+      '<div class="sheet-head"><div><span class="chip">Plan a medida</span><h2>Armá tu plan</h2></div><button type="button" class="ico2" data-a="close" aria-label="Cerrar">✕</button></div>' +
+      '<p class="sub">Se guarda solo en este dispositivo y lo podés cambiar cuando quieras.</p>' +
+      '<h3>¿Con qué contás?</h3><div class="pchoices">' + eq + '</div>' +
+      '<h3>¿Cuántos días por semana?</h3><div class="tchips three" role="group" aria-label="Días por semana">' + dy + '</div><p class="sub">' + DAYTXT[d.days] + '</p>' +
+      '<h3>¿Alguna molestia habitual? <small>(opcional)</small></h3><div class="chipwrap">' + pn + '</div>' + tips +
+      '<h3>Así queda tu semana</h3><ul class="pweek">' + week + '</ul><p class="sub">Lo marcado en color es un ejercicio cambiado.</p>' +
+      '<p class="alt warn"><b>Ojo:</b> esto no es un diagnóstico ni reemplaza a un profesional. Si el dolor es fuerte, dura varios días o te despierta de noche, consultá antes de entrenar.</p>' +
+      (anyLogged ? '<p class="sub">Los cambios valen desde hoy: los días que ya registraste quedan como estaban.</p>' : '') +
+      '<div class="row"><button type="button" class="btn primary go" data-a="psave">Guardar mi plan</button>' +
+      (d.first ? '<button type="button" class="btn" data-a="pskip">Seguir con el plan estándar</button>' : '<button type="button" class="btn" data-a="close">Cancelar</button>') + '</div></div>';
+  }
+  function planRender() {
+    var sheet = $('#sheet'), old = $('.sheet-card', sheet), top = old ? old.scrollTop : 0;
+    sheet.setAttribute('aria-label', 'Armá tu plan');
+    sheet.innerHTML = planHtml();
+    var c = $('.sheet-card', sheet); if (c) c.scrollTop = top;
+  }
+  function openPlan(first) {
+    var p = db.profile;
+    ui.pd = { equip: p.equip, days: p.days, pains: p.pains.slice(), first: !!first };
+    ui.lastFocus = document.activeElement;
+    planRender();
+    $('#sheet').hidden = false;
+    document.body.classList.add('lock');
+    var c = $('.ico2', $('#sheet')); if (c) c.focus({ preventScroll: true });
+  }
+  function savePlan() {
+    var d = ui.pd, p = db.profile, A = PLAN.adapt;
+    var pains = A.orden.filter(function (id) { return d.pains.indexOf(id) >= 0; });
+    var changed = !p.done || p.equip !== d.equip || p.days !== d.days || p.pains.join() !== pains.join();
+    var anyLogged = Object.keys(db.days).some(function (k) { return isLogged(db.days[k]); });
+    db.profile = { done: true, skip: false, equip: d.equip, days: d.days, pains: pains, since: changed ? (anyLogged ? key(new Date()) : db.start) : p.since };
+    save(); achCheck();
+    closeFicha();
+    render(false);
+    toast('Plan actualizado.');
+  }
+
   /* ---------- Vista: Hoy ---------- */
   /* Aviso dentro de la app: si ya pasó la hora elegida y hoy no registraste nada. */
   function vRecordar(i, r, e) {
@@ -292,7 +439,7 @@
     if (r.checklist) {
       work = r.work.map(function (x, n) {
         var hb = holdOf(x) ? '<button type="button" class="info tmr" data-a="hold" data-i="' + n + '" aria-label="Temporizador de ' + esc(x) + '">Temporizador</button>' : '';
-        return '<div class="exrow' + (hb ? ' wrap' : '') + (ui.pop === 'ex' + n ? ' pop' : '') + '"><label><input type="checkbox" data-a="ex" data-i="' + n + '"' + (e.ex && e.ex[n] ? ' checked' : '') + '><span>' + esc(x) + '</span></label>' +
+        return '<div class="exrow' + (hb ? ' wrap' : '') + (ui.pop === 'ex' + n ? ' pop' : '') + '"><label><input type="checkbox" data-a="ex" data-i="' + n + '"' + (e.ex && e.ex[n] ? ' checked' : '') + '><span>' + esc(x) + swapTag(r, x) + '</span></label>' +
           '<div class="exbtns">' + hb + '<button type="button" class="info" data-a="ficha" data-f="' + esc(x) + '" aria-label="Cómo se hace: ' + esc(x) + '">Cómo se hace</button></div></div>';
       }).join('');
     } else {
@@ -322,6 +469,7 @@
 
       weekBanner() +
       vRecordar(i, r, e) +
+      vPlanCard() +
 
       '<section class="card session t-' + r.type + '">' +
         '<span class="chip">' + PLAN.tipos[r.type] + (db.block === 2 && r.checklist ? ' · Bloque 2' : '') + '</span>' +
@@ -584,12 +732,13 @@
     { id: 'b2go', n: 'Nuevo nivel', e: '🪜', d: 'Empezá el Bloque 2.', t: 1, v: function (c) { return c.b2; } },
     { id: 'b2ses', n: 'Bloque 2 en marcha', e: '🧗', d: 'Completá 5 sesiones en el Bloque 2.', t: 5, v: function (c) { return c.b2 ? c.sess : 0; } },
     { id: 'b2all', n: 'Bloque 2 completo', e: '🏁', d: 'Registrá los 30 días del Bloque 2.', t: 30, v: function (c) { return c.b2 ? c.logged : 0; } },
+    { id: 'plan', n: 'A tu medida', e: '🧩', d: 'Personalizá tu plan con tu equipamiento, tus días y tus molestias.', t: 1, v: function (c) { return c.plan; } },
     { id: 'all', n: 'Los 30 días', e: '🎉', d: 'Registrá los 30 días del plan.', t: 30, v: function (c) { return c.logged; } }
   ];
   function achById(id) { for (var k = 0; k < ACH.length; k++) if (ACH[k].id === id) return ACH[k]; return null; }
 
   function achCtx() {
-    var c = { sess: 0, maxStreak: 0, weeks: 0, bici: 0, full: 0, opt: 0, sleep7: 0, logged: 0, plank: +((db.rec.hold || {}).Plancha || 0), pr: db.rec.pr || 0, regDays: 0, b2: db.block === 2 ? 1 : 0 }, run = 0, i, w;
+    var c = { sess: 0, maxStreak: 0, weeks: 0, bici: 0, full: 0, opt: 0, sleep7: 0, logged: 0, plank: +((db.rec.hold || {}).Plancha || 0), pr: db.rec.pr || 0, regDays: 0, b2: db.block === 2 ? 1 : 0, plan: db.profile && db.profile.done ? 1 : 0 }, run = 0, i, w;
     var rd = {};
     Object.keys(db.log).forEach(function (n) { Object.keys(db.log[n]).forEach(function (d) { rd[d] = 1; }); });
     c.regDays = Object.keys(rd).length;
@@ -713,7 +862,7 @@
         '<div class="exbtns">' + hb + '<button type="button" class="info" data-a="ficha" data-f="' + esc(nm) + '">Cómo se hace</button>' +
         '<button type="button" class="info rm" data-a="optdel" data-o="' + esc(nm) + '" aria-label="Quitar ' + esc(nm) + '">Quitar</button></div></div>';
     }).join('');
-    var free = PLAN.opcionales.filter(function (o) { return ch.indexOf(o.n) < 0; });
+    var free = optList().filter(function (o) { return ch.indexOf(o.n) < 0; });
     var chips = free.length ? '<div class="chipwrap">' + free.map(function (o) {
       return '<button type="button" class="optchip" data-a="optadd" data-o="' + esc(o.n) + '">+ ' + esc(o.n) + '</button>';
     }).join('') + '</div>' : '';
@@ -724,7 +873,7 @@
   function vOptList() {
     return '<h2 class="sub" style="padding:4px 4px 0;font-size:.9rem;text-transform:uppercase;letter-spacing:.04em">Opcionales</h2>' +
       '<section class="card"><p class="sub">En los días de fuerza podés sumarlos desde la pestaña Hoy.</p><ul class="ul lst">' +
-      PLAN.opcionales.map(function (o) {
+      optList().map(function (o) {
         return '<li><button type="button" class="linkb" data-a="ficha" data-f="' + esc(o.n) + '">' + esc(o.n) + '</button><small class="sub"> · ' + esc(o.dose) + ' · ' + esc(o.why) + '</small></li>';
       }).join('') + '</ul></section>';
   }
@@ -733,9 +882,9 @@
   function vRutina() {
     var nowDow = new Date().getDay();
     var days = PLAN.orden.map(function (dow) {
-      var r = blockRoutines()[dow];
+      var r = planRoutines()[dow];
       var items = r.checklist
-        ? '<ul class="ul lst">' + r.work.map(function (x) { return '<li><button type="button" class="linkb" data-a="ficha" data-f="' + esc(x) + '">' + esc(x) + '</button></li>'; }).join('') + '</ul>' +
+        ? '<ul class="ul lst">' + r.work.map(function (x) { return '<li><button type="button" class="linkb" data-a="ficha" data-f="' + esc(x) + '">' + esc(x) + '</button>' + (r.swaps && r.swaps[x] ? '<small class="sub adp"> · adaptado</small>' : '') + '</li>'; }).join('') + '</ul>' +
           '<p class="sub">Tocá un ejercicio para ver cómo se hace.</p>'
         : '<p>' + esc(r.work[0]) + '</p>' +
           (r.ficha ? '<div class="row"><button type="button" class="btn" data-a="ficha" data-f="' + esc(r.ficha) + '">Cómo hacerlo</button></div>' : '');
@@ -1098,6 +1247,7 @@
       '<h3>Tu nombre o apodo</h3><div class="field"><label for="uname" class="sub">Opcional. La app te saluda con él y se guarda solo en este dispositivo.</label>' +
       '<input type="text" id="uname" maxlength="24" autocomplete="nickname" placeholder="Por ejemplo: Román" value="' + esc(nm()) + '"></div>' +
       '<label class="switch"><input type="checkbox" data-a="sname"' + (db.settings.shareName ? ' checked' : '') + '><span>Mostrar mi nombre en las imágenes para compartir</span></label>' +
+      '<h3>Tu plan</h3><p class="sub">' + esc(planSummary()) + '</p><div class="row"><button type="button" class="btn" data-a="popen">Personalizar mi plan</button></div>' +
       '<button type="button" class="link" data-a="intro">Ver la introducción de nuevo</button>' +
       '<label class="switch"><input type="checkbox" data-a="swelcome"' + (db.settings.welcome ? ' checked' : '') + '><span>Mensaje de bienvenida al abrir la app</span></label>' +
       '<label class="switch"><input type="checkbox" data-a="swarm"' + (db.settings.warm ? ' checked' : '') + '><span>Calentamiento en las sesiones de fuerza</span></label>' +
@@ -1210,6 +1360,7 @@
     if (!gd) document.body.classList.remove('lock');
     render(true);
     if (nm()) toast('¡Hola, ' + nm() + '!');
+    if (!db.profile.done && !db.profile.skip) openPlan(true);
   }
 
   function welcomeOpen() {
@@ -1380,7 +1531,7 @@
           block: o.block === 2 ? 2 : 1, b1: DKEY.test(o.b1 || '') ? o.b1 : '',
           settings: normSettings(o.settings),
           body: normBody(o.body),
-          over: normOver(o.over), ach: normAch(o.ach), rec: normRec(o.rec), log: normLog(o.log)
+          over: normOver(o.over), ach: normAch(o.ach), rec: normRec(o.rec), log: normLog(o.log), profile: normProfile(o.profile)
         };
         save();
         ui.day = clampDay(todayIdx());
@@ -1487,6 +1638,7 @@
         '<h3>Cómo se hace</h3><ol class="steps">' + li(f.pasos) + '</ol>' +
         '<h3>Errores comunes</h3><ul class="ul">' + li(f.errores) + '</ul>' +
         fichaReg(k) +
+        (swapFor(k) ? '<p class="alt"><b>Adaptado a tu plan (' + esc(swapWhy(swapFor(k))) + '):</b> está en lugar de ' + esc(PLAN.alias[swapFor(k).from] || swapFor(k).from) + '.</p>' : '') +
         '<div class="vars"><div class="var easy"><b>Más fácil</b><span>' + esc(f.facil) + '</span></div>' +
         '<div class="var hard"><b>Más exigente</b><span>' + esc(f.dificil) + '</span></div></div>' +
         (f.nota ? '<p class="alt"><b>Ojo:</b> ' + esc(f.nota) + '</p>' : '') +
@@ -1893,7 +2045,7 @@
       (PLAN.fases[r.type] || []).forEach(function (f) { steps.push({ kind: 'timed', name: f[0], secs: f[1] * 60, hint: f[2], pk: 'general' }); });
     }
     if (r.checklist && !gd.single) {
-      var wu = gd.warm ? (PLAN.entrada[r.type] || []) : [], cd = gd.cool ? (PLAN.calma[r.type] || []) : [];
+      var wu = gd.warm ? phaseList(PLAN.entrada, r.type) : [], cd = gd.cool ? phaseList(PLAN.calma, r.type) : [];
       var mk = function (f, ph, j, tot) { return { kind: 'timed', name: f[0], secs: f[1], hint: f[2], pk: 'general', phase: ph, pi: j + 1, pn: tot }; };
       steps = wu.map(function (f, j) { return mk(f, 'Calentamiento', j, wu.length); }).concat(steps, cd.map(function (f, j) { return mk(f, 'Vuelta a la calma', j, cd.length); }));
     }
@@ -2135,12 +2287,12 @@
           opts += '<h3>Vueltas</h3>' + gdChips(lv, gd.laps, 'glaps', 'n', '');
         }
         opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([20, 30, 45, 60], gd.rest, 'grest', 's', ' s');
-        var wmin = Math.round((PLAN.entrada[r.type] || []).reduce(function (a, f) { return a + f[1]; }, 0) / 60), cmin = Math.round((PLAN.calma[r.type] || []).reduce(function (a, f) { return a + f[1]; }, 0) / 60);
+        var wmin = Math.round(phaseList(PLAN.entrada, r.type).reduce(function (a, f) { return a + f[1]; }, 0) / 60), cmin = Math.round(phaseList(PLAN.calma, r.type).reduce(function (a, f) { return a + f[1]; }, 0) / 60);
         if (!gd.single) opts += '<label class="switch"><input type="checkbox" data-a="gwarm"' + (gd.warm ? ' checked' : '') + '><span>Calentamiento (unos ' + wmin + ' min)</span></label>' +
           '<label class="switch"><input type="checkbox" data-a="gcool"' + (gd.cool ? ' checked' : '') + '><span>Vuelta a la calma (unos ' + cmin + ' min)</span></label>';
         opts += '<h3>Ejercicios</h3><ol class="steps">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
         var oc = chosenOpts(gd.day);
-        opts += '<h3>Opcionales (al final)</h3><div class="chipwrap">' + PLAN.opcionales.map(function (o) {
+        opts += '<h3>Opcionales (al final)</h3><div class="chipwrap">' + optList().map(function (o) {
           var on = oc.indexOf(o.n) >= 0;
           return '<button type="button" class="optchip' + (on ? ' on' : '') + '" data-a="gopt" data-o="' + esc(o.n) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(o.n) + '</button>';
         }).join('') + '</div>';
@@ -2193,7 +2345,7 @@
           : '<span class="chip">Vuelta ' + s.lap + ' de ' + gd.laps + '</span><span class="chip n">Ejercicio ' + (s.n + 1) + ' de ' + r.work.length + '</span>';
         var q1 = (i === gd.steps.findIndex(function (z) { return z.kind === 'ex'; }) && !s.opt && !gd.single) ? quote(qt(s, 'inicio')) : '';
         body = '<div class="g-body t-' + r.type + '"><div class="g-meta">' + meta + '</div>' +
-          '<h2 class="g-title">' + esc(x) + '</h2>' + (f ? '<p class="sub">' + esc(f.m) + '</p>' : '') +
+          '<h2 class="g-title">' + esc(x) + '</h2>' + (f ? '<p class="sub">' + esc(f.m) + '</p>' : '') + (s.opt ? '' : swapTag(r, x).replace('small class="sub adp"', 'p class="adp-note"').replace('</small>', '</p>')) +
           (window.Anim && Anim.has(fk) ? '<div class="an-box sm" data-anim="' + esc(fk) + '"></div>' : '') +
           '<p class="g-dose">' + esc(dose) + '</p>' + q1 + (hd || !regKind(bs) ? '' : regHtml(bs, i)) +
           (hd ? '<h3>Tiempo</h3>' + gdChips(hd.opts, gd.hsel, 'hsecs', 's', ' s') : '') +
@@ -2408,6 +2560,12 @@
       case 'theme': db.settings.theme = ds.v; save(); applyTheme(); render(true); break;
       case 'sname': db.settings.shareName = !db.settings.shareName; save(); render(true); break;
       case 'intro': introOpen(); break;
+      case 'popen': openPlan(false); break;
+      case 'pskip': db.profile.skip = true; save(); closeFicha(); render(false); break;
+      case 'peq': ui.pd.equip = ds.v; planRender(); break;
+      case 'pdays': ui.pd.days = +ds.v; planRender(); break;
+      case 'ppain': var pi = ui.pd.pains.indexOf(ds.v); if (pi >= 0) ui.pd.pains.splice(pi, 1); else ui.pd.pains.push(ds.v); planRender(); break;
+      case 'psave': savePlan(); break;
       case 'inext': ui.intro = Math.min(2, ui.intro + 1); introRender(); break;
       case 'iprev': ui.intro = Math.max(0, ui.intro - 1); introRender(); break;
       case 'idone': introDone(); break;
