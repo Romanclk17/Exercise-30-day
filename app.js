@@ -1821,72 +1821,117 @@
     if (ui.achQ && ui.achQ.length && !gd && $('#welcome').hidden && $('#sheet').hidden) achPop();
   }
 
-  /* Ancla de scroll: guarda dónde estaba el control tocado para no “saltar” al re-renderizar. */
+  /* Scroll estable en cualquier re-render: ancla del control + bloqueo breve del scroll. */
   var scrollPin = null;
+  var scrollLockY = null;
+  var scrollLockUntil = 0;
+  function pageY() {
+    return window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+  }
   function pinScroll(el) {
+    var y = pageY();
     if (!el || !el.getBoundingClientRect) {
-      scrollPin = { y: window.scrollY || document.documentElement.scrollTop || 0, top: null, a: '', extra: '' };
+      scrollPin = { y: y, top: null, a: '', extra: '' };
       return;
     }
     var r = el.getBoundingClientRect();
     scrollPin = {
-      y: window.scrollY || document.documentElement.scrollTop || 0,
+      y: y,
       top: r.top,
       a: el.getAttribute('data-a') || '',
-      extra: el.getAttribute('data-d') || el.getAttribute('data-v') || el.getAttribute('data-k') || el.getAttribute('data-s') || el.getAttribute('data-m') || ''
+      extra: el.getAttribute('data-d') || el.getAttribute('data-v') || el.getAttribute('data-k') ||
+        el.getAttribute('data-s') || el.getAttribute('data-m') || el.getAttribute('data-n') ||
+        el.getAttribute('data-i') || el.getAttribute('data-o') || el.getAttribute('data-f') || ''
     };
   }
   function applyScrollY(y) {
-    y = Math.max(0, y);
-    window.scrollTo(0, y);
-    if (document.documentElement) document.documentElement.scrollTop = y;
+    y = Math.max(0, Math.round(y));
+    var root = document.documentElement;
+    if (root) root.scrollTop = y;
     if (document.body) document.body.scrollTop = y;
+    window.scrollTo(0, y);
   }
-  function restorePinnedScroll() {
+  function onScrollLock() {
+    if (scrollLockY == null || Date.now() > scrollLockUntil) return;
+    applyScrollY(scrollLockY);
+  }
+  window.addEventListener('scroll', onScrollLock, true);
+  function holdScroll(y, ms) {
+    scrollLockY = Math.max(0, Math.round(y));
+    scrollLockUntil = Date.now() + (ms || 180);
+    applyScrollY(scrollLockY);
+    var frames = 0;
+    (function tick() {
+      applyScrollY(scrollLockY);
+      frames++;
+      if (frames < 12 && Date.now() <= scrollLockUntil) requestAnimationFrame(tick);
+      else if (Date.now() > scrollLockUntil) scrollLockY = null;
+    })();
+    setTimeout(function () {
+      applyScrollY(scrollLockY != null ? scrollLockY : y);
+      scrollLockY = null;
+    }, ms || 180);
+  }
+  function resolvePinnedY() {
     var pin = scrollPin;
     scrollPin = null;
-    if (!pin) return;
+    if (!pin) return pageY();
     var y = pin.y;
     if (pin.top != null && pin.a) {
+      applyScrollY(pin.y);
       var nodes = document.querySelectorAll('[data-a="' + pin.a + '"]');
-      var el = null, i;
+      var el = null, i, n, ex;
       for (i = 0; i < nodes.length; i++) {
-        var n = nodes[i];
-        var ex = n.getAttribute('data-d') || n.getAttribute('data-v') || n.getAttribute('data-k') || n.getAttribute('data-s') || n.getAttribute('data-m') || '';
+        n = nodes[i];
+        ex = n.getAttribute('data-d') || n.getAttribute('data-v') || n.getAttribute('data-k') ||
+          n.getAttribute('data-s') || n.getAttribute('data-m') || n.getAttribute('data-n') ||
+          n.getAttribute('data-i') || n.getAttribute('data-o') || n.getAttribute('data-f') || '';
         if (!pin.extra || ex === pin.extra) { el = n; break; }
       }
       if (!el && nodes.length) el = nodes[0];
-      if (el) y = (window.scrollY || document.documentElement.scrollTop || 0) + (el.getBoundingClientRect().top - pin.top);
+      if (el) y = pageY() + (el.getBoundingClientRect().top - pin.top);
     }
-    applyScrollY(y);
-    requestAnimationFrame(function () {
-      applyScrollY(y);
-      requestAnimationFrame(function () { applyScrollY(y); });
-    });
+    return Math.max(0, y);
   }
 
   function render(keepScroll, anim) {
-    var y = window.scrollY || document.documentElement.scrollTop || 0;
+    var y = pageY();
     if (!scrollPin) scrollPin = { y: y, top: null, a: '', extra: '' };
-    /* Quitar foco evita que el navegador haga scrollIntoView del control recreado. */
+    else y = scrollPin.y;
+
     try {
       var ae = document.activeElement;
       if (ae && ae !== document.body && ae.blur) ae.blur();
     } catch (e) { /* sin foco */ }
+
+    var root = document.documentElement;
+    var prevBehavior = root.style.scrollBehavior;
+    var prevOverflow = root.style.overflow;
+    root.style.scrollBehavior = 'auto';
+    if (keepScroll) root.style.overflow = 'hidden';
+
     document.querySelectorAll('.tab').forEach(function (b) {
       var on = b.dataset.t === ui.tab;
       b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+
     var v = $('#view'), animate = anim == null ? !keepScroll : anim;
     v.className = (animate ? 'anim ' : '') + 'view-' + ui.tab;
     v.innerHTML = VIEWS[ui.tab]();
     ui.pop = null; ui.celebrate = false;
+
+    root.style.overflow = prevOverflow || '';
+
     if (keepScroll) {
-      restorePinnedScroll();
+      y = resolvePinnedY();
+      holdScroll(y, 200);
+      root.style.scrollBehavior = prevBehavior || '';
     } else {
       scrollPin = null;
+      scrollLockY = null;
       applyScrollY(0);
+      root.style.scrollBehavior = prevBehavior || '';
     }
     if (animate) countUp();
     afterRender();
@@ -3371,12 +3416,13 @@
     }
   }
 
-  /* Evita que el botón tome foco y el navegador haga scroll hasta él. */
-  document.addEventListener('mousedown', function (ev) {
-    var b = ev.target.closest('button[data-a], .seg-b, .face, .bm-st, .dchip, .mode, .optchip, .pchoice');
-    if (b && b.tagName === 'BUTTON') {
-      ev.preventDefault();
-      pinScroll(b);
+  /* Evita foco/scrollIntoView al tocar controles; ancla el scroll antes de actuar. */
+  document.addEventListener('pointerdown', function (ev) {
+    var b = ev.target.closest('[data-a]');
+    if (!b || b.disabled) return;
+    pinScroll(b);
+    if (b.tagName === 'BUTTON') {
+      try { ev.preventDefault(); } catch (e) { /* ok */ }
     }
   }, true);
   document.addEventListener('click', function (ev) {

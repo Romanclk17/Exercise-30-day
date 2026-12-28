@@ -488,7 +488,7 @@ details.more[open] summary::after{content:'–'}
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto; /* smooth rompe re-renders de la PWA */
 }
 
 body {
@@ -2023,4 +2023,13 @@ textarea {
 .dchip:focus:not(:focus-visible),
 .bm-st:focus:not(:focus-visible) {
   outline: none;
+}
+
+
+/* ==========================================================
+   Scroll estable (re-renders)
+   ========================================================== */
+html, body, #view {
+  overflow-anchor: none;
+  scroll-behavior: auto;
 }
