@@ -1733,6 +1733,10 @@ textarea {
 .bo-in span{font-size:1.2rem;font-variant-numeric:tabular-nums}
 .bo-in small{font-size:.85rem}
 .blackout:focus-visible{outline:2px solid #555;outline-offset:-6px}
+.paseo .row{margin-top:8px}
+
+/* Rendimiento: las tarjetas fuera de pantalla no se maquetan hasta que se acercan. */
+#view > .card, #view > section.card { content-visibility: auto; contain-intrinsic-size: auto 260px; }
 
 /* ==========================================================
    EXERCISE-30-DAY · V8.2

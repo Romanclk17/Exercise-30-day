@@ -382,11 +382,15 @@
     draw(f, spec.A);
     var h = spec.hold || [600, 600], mv = spec.move || 1400, cyc = h[0] + mv + h[1] + mv, t0 = null;
     var wasEffort = false, vis = true, running = false, lastK = -1;
+    var minDt = document.documentElement.classList.contains('lite') ? 46 : 28, lastTs = 0;
     /* Solo se anima lo que se ve: fuera de pantalla o con la app en segundo plano el bucle se frena. */
     function frame(ts) {
       running = false;
       if (!host.isConnected) { if (io) io.disconnect(); return; }
       if (!vis || document.hidden) return;
+      /* Tope de cuadros: los movimientos son lentos y a 30 (o 20) por segundo se ven igual de fluidos con menos trabajo. */
+      if (ts - lastTs < minDt) { running = true; requestAnimationFrame(frame); return; }
+      lastTs = ts;
       if (t0 === null) t0 = ts;
       var t = (ts - t0) % cyc, k;
       if (t < h[0]) k = 0;

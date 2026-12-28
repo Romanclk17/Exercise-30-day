@@ -40,7 +40,11 @@ Subir el contenido al repositorio reemplazando los archivos. No borrar el almace
 - GPS opcional en la sesión guiada de bici (interruptor en la pantalla previa): solo con pantalla encendida, filtros de precisión/saltos/ruido, pantalla negra para ahorrar batería, no guarda la ruta. Una PWA no puede seguir el GPS con la pantalla bloqueada.
 - Voz: `say(texto)` en app.js, apagada (`db.settings.voice`, sin interruptor todavía). Se llama al empezar cada paso del modo guiado. Para activarla: agregar un interruptor en Ajustes que ponga `voice` en true.
 
-## Paso 5 · Pulido UX (sw v22)
+## Paseo libre con GPS y optimizaciones (sw v23)
+- Tarjeta "Paseos y kilómetros" en todos los días: "Registrar con GPS" (bici o caminata, cronómetro con pausa, pantalla negra, corrección al final) y carga a mano. Bici suma a `km`/`dur`; caminata a `kmw`/`mw` (tarjeta "Tus caminatas" en Progreso). No cambia el estado de la sesión del día. Solo km/h.
+- Optimización: tope de cuadros en las animaciones (30 fps, 20 en equipos modestos), formateadores Intl reutilizados, `content-visibility:auto` en las tarjetas, sin `scrollTo` innecesario al redibujar.
+
+## Paso 5 · Pulido UX (tu versión, integrada en sw v24)
 - Voz guiada opcional (es-AR / rioplatense si el sistema la ofrece) en Ajustes.
 - Sonidos de temporizador y fin de serie, con interruptor (por defecto activos).
 - Acento de color: verde, coral o azul, independiente del tema claro/oscuro.

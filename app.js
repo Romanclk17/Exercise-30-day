@@ -21,7 +21,9 @@
   }
   function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  function fLong(d) { return cap(d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })); }
+  var DF_LONG = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  var NF_KM = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  function fLong(d) { return cap(DF_LONG.format(d)); }
   function fShort(d) { return d.getDate() + '/' + (d.getMonth() + 1); }
 
   /* ---------- Estado ---------- */
@@ -294,7 +296,7 @@
     var k = key(dayDate(i)), e = db.days[k] || {};
     fn(e);
     var empty = !e.move && !HAB.some(function (h) { return !!e[h[0]]; }) &&
-      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length) && e.sleep == null && !e.nrg && !e.dur && !e.km;
+      !(e.notes && e.notes.trim()) && !(e.ex && Object.keys(e.ex).length) && !e.vueltas && !(e.opt && e.opt.length) && e.sleep == null && !e.nrg && !e.dur && !e.km && !e.kmw && !e.mw;
     if (empty) delete db.days[k]; else db.days[k] = e;
     save();
     achCheck();
@@ -379,40 +381,49 @@
   }
 
   /* ---------- Kilómetros de ciclismo ---------- */
-  function fKm(v) { return (Math.round(v * 10) / 10).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }); }
-  function vKm(i, r, e) {
-    var has = e && e.km > 0;
-    if (r.type !== 'bici' && !has && ui.kmOpen !== i) {
-      return '<div class="row"><button type="button" class="link" data-a="kmopen">+ Sumé un paseo en bici</button></div>';
-    }
-    var sp = has && e.dur >= 10 ? '<span class="sub km-sp">' + fKm(e.km / (e.dur / 60)) + ' km/h promedio</span>' : '';
-    return '<div class="dur-row"><label for="km">🚲 Kilómetros</label>' +
-      '<div class="reg-in"><button type="button" class="ico2" data-a="kmstep" data-s="-1" aria-label="1 kilómetro menos">−</button>' +
-      '<input type="number" id="km" inputmode="decimal" min="0" max="300" step="0.1" value="' + (has ? esc(String(e.km)) : '') + '" placeholder="0" aria-label="Kilómetros recorridos">' +
-      '<button type="button" class="ico2" data-a="kmstep" data-s="1" aria-label="1 kilómetro más">+</button></div><span class="sub">km</span></div>' + sp;
+  function fKm(v) { return NF_KM.format(Math.round(v * 10) / 10); }
+  function kmRow(id, lab, val, step, max, unit, dec) {
+    return '<div class="dur-row"><label for="' + id + '">' + lab + '</label><div class="reg-in">' +
+      (step ? '<button type="button" class="ico2" data-a="kmstep" data-f="' + id + '" data-s="-' + step + '" aria-label="Restar ' + step + ' ' + unit + '">−</button>' : '') +
+      '<input type="number" id="' + id + '" inputmode="' + (dec ? 'decimal' : 'numeric') + '" min="0" max="' + max + '" step="' + (dec ? '0.1' : '1') + '" value="' + (val > 0 ? esc(String(val)) : '') + '" placeholder="0" aria-label="' + esc(lab) + '">' +
+      (step ? '<button type="button" class="ico2" data-a="kmstep" data-f="' + id + '" data-s="' + step + '" aria-label="Sumar ' + step + ' ' + unit + '">+</button>' : '') +
+      '</div><span class="sub">' + unit + '</span></div>';
   }
-  function setKm(i, v) {
-    v = Math.round((+v || 0) * 10) / 10;
-    edit(i, function (e) { if (v > 0) e.km = Math.min(300, v); else delete e.km; });
+  function spdNote(km, min) { return km > 0 && min >= 10 ? '<span class="sub km-sp">' + fKm(km / (min / 60)) + ' km/h promedio</span>' : ''; }
+  /* Paseos y kilómetros: bici o caminata, con GPS o a mano. No cambia la sesión del día. */
+  function vPaseo(i, r, e) {
+    e = e || {};
+    var bici = r.type === 'bici', open = ui.kmOpen === i, hasB = e.km > 0, hasW = e.kmw > 0, rows = '';
+    if (bici || open || hasB) rows += kmRow('km', '🚲 Bici', e.km, 1, 300, 'km', true) + spdNote(e.km, e.dur);
+    if (open || hasW) rows += kmRow('kmw', '🚶 Caminata', e.kmw, 1, 300, 'km', true) + kmRow('mw', '🚶 Tiempo', e.mw, 5, 600, 'min', false) + spdNote(e.kmw, e.mw);
+    return '<section class="card paseo"><h2>Paseos y kilómetros</h2>' +
+      '<p class="sub">Bici o caminata, con GPS o anotados a mano. No cambia el estado de tu sesión.</p>' + rows +
+      '<div class="row"><button type="button" class="btn primary" data-a="trkopen">Registrar con GPS</button>' +
+      (open ? '' : '<button type="button" class="btn" data-a="kmopen">Anotar a mano</button>') + '</div></section>';
   }
-  function kmStats() {
+  function setNum(i, f, v, max, dec) {
+    v = dec ? Math.round((+v || 0) * 10) / 10 : Math.floor(+v || 0);
+    edit(i, function (e) { if (v > 0) e[f] = Math.min(max, v); else delete e[f]; });
+  }
+  function setKm(i, v) { setNum(i, 'km', v, 300, true); }
+  function kmStats(kf, mf) {
     var wk = [0, 0, 0, 0, 0], tot = 0, n = 0, best = 0, bestV = 0, rides = [], w, i;
     for (w = 1; w <= 5; w++) {
       var rg = weekRange(w);
       for (i = rg[0]; i <= rg[1]; i++) {
-        var e = getE(i);
-        if (!e || !(e.km > 0)) continue;
-        wk[w - 1] += e.km; tot += e.km; n++;
-        if (e.km > best) best = e.km;
-        if (e.dur >= 10) { var v = e.km / (e.dur / 60); if (v <= 60) { rides.push({ i: i, v: v }); if (v > bestV) bestV = v; } }
+        var e = getE(i), k = e && e[kf];
+        if (!(k > 0)) continue;
+        wk[w - 1] += k; tot += k; n++;
+        if (k > best) best = k;
+        if (e[mf] >= 10) { var v = k / (e[mf] / 60); if (v <= 60) { rides.push({ i: i, v: v }); if (v > bestV) bestV = v; } }
       }
     }
     return { wk: wk, tot: tot, n: n, best: best, bestV: bestV, rides: rides };
   }
-  function vCiclismo() {
-    var m = kmStats(), body;
+  function vKmCard(title, kf, mf, emptyTxt) {
+    var m = kmStats(kf, mf), body;
     if (!m.n) {
-      body = emptyArt('tiempo') + '<p class="sub" style="text-align:center">Todavía no hay kilómetros. Anotalos en Hoy los días de bici, o activá el GPS en la sesión guiada de ciclismo.</p>';
+      body = emptyArt('tiempo') + '<p class="sub" style="text-align:center">' + emptyTxt + '</p>';
     } else {
       var mx = Math.max.apply(null, m.wk) || 1, bars = '', cw = Math.max(1, Math.ceil(clampDay(todayIdx()) / 7));
       m.wk.forEach(function (v, k) {
@@ -436,7 +447,12 @@
       body = '<div class="reg-sum"><div><small>Total</small><b>' + fKm(m.tot) + ' km</b></div><div><small>Salidas</small><b>' + m.n + '</b></div><div><small>Más larga</small><b>' + fKm(m.best) + ' km</b></div>' + (m.bestV ? '<div><small>Mejor ritmo</small><b>' + fKm(m.bestV) + ' km/h</b></div>' : '') + '</div>' +
         '<figure class="lg-fig"><svg viewBox="0 0 300 96" role="img" aria-label="Kilómetros por semana">' + bars + '</svg><figcaption class="sub">Kilómetros por semana</figcaption></figure>' + cmp + line;
     }
-    return '<section class="card tiempo"><h2>Tu ciclismo</h2>' + body + '</section>';
+    return '<section class="card tiempo"><h2>' + title + '</h2>' + body + '</section>';
+  }
+  function vCiclismo() { return vKmCard('Tu ciclismo', 'km', 'dur', 'Todavía no hay kilómetros. Anotalos en Hoy o registrá un paseo con GPS.'); }
+  function vCaminatas() {
+    if (!kmStats('kmw', 'mw').n) return '';
+    return vKmCard('Tus caminatas', 'kmw', 'mw', '');
   }
 
   /* ---------- GPS opcional (solo con la pantalla encendida) ---------- */
@@ -451,6 +467,7 @@
   function gpsFix(c, t) {
     if (!gps) return;
     var g = gps;
+    if (g.paused) return;
     g.acc = c.accuracy;
     if (!(c.accuracy <= 30)) { g.st = 'weak'; gpsPaint(); return; }
     var p = { lat: c.latitude, lon: c.longitude }, gap = g.fixT && (t - g.fixT) / 1000 > 30;
@@ -467,7 +484,7 @@
   }
   function gpsStart() {
     if (gps || !gpsOk()) return;
-    gps = { m: 0, last: null, lastT: 0, fixT: 0, spd: 0, st: 'wait', jump: 0, t0: Date.now(), id: null };
+    gps = { m: 0, last: null, lastT: 0, fixT: 0, spd: 0, st: 'wait', jump: 0, act: 0, segT: Date.now(), paused: false, id: null };
     try {
       gps.id = navigator.geolocation.watchPosition(function (pos) { gpsFix(pos.coords, pos.timestamp || Date.now()); }, function (err) {
         if (!gps) return;
@@ -483,6 +500,7 @@
     gps = null;
     return out;
   }
+  function gpsMs() { return gps ? gps.act + (gps.paused ? 0 : Date.now() - gps.segT) : 0; }
   var GPSMSG = {
     wait: 'Buscando señal GPS… mantené la pantalla encendida y, si podés, salí al aire libre.',
     weak: 'Señal débil (± poca precisión). Seguí rodando; los km se suman cuando mejora.',
@@ -493,7 +511,7 @@
   };
   function gpsPaint() {
     if (!gps) return;
-    var km = fKm(gps.m / 1000), sp = Math.round(gps.spd || 0), el = fmt(Math.floor((Date.now() - gps.t0) / 1000));
+    var km = fKm(gps.m / 1000), sp = Math.round(gps.spd || 0), el = fmt(Math.floor(gpsMs() / 1000));
     var st = GPSMSG[gps.st] || '';
     if (gps.st === 'run' && gps.acc) st = 'GPS activo · ±' + Math.round(gps.acc) + ' m';
     if (gps.st === 'weak' && gps.acc) st = 'Señal débil · ±' + Math.round(gps.acc) + ' m. Seguí rodando.';
@@ -564,6 +582,94 @@
       if (voiceAR) u.voice = voiceAR;
       speechSynthesis.speak(u);
     } catch (e) { /* sin voz */ }
+  }
+
+  /* ---------- Paseo libre con GPS (cronómetro suelto, bici o caminata) ---------- */
+  var tk = null, tkId = null;
+  function trkOpen() {
+    if (!gpsOk()) { toast('Este dispositivo no tiene GPS disponible. Anotá los kilómetros a mano.'); return; }
+    tk = { day: ui.day, act: 'bici', st: 'idle', black: false, armed: false, km: 0, min: 0 };
+    ui.lastFocus = document.activeElement;
+    document.body.classList.add('lock');
+    $('#trk').hidden = false;
+    trkRender();
+  }
+  function trkClose() {
+    clearInterval(tkId); tkId = null;
+    gpsStop();
+    if (!gd) wakeLock(false);
+    tk = null;
+    var h = $('#trk'); h.hidden = true; h.innerHTML = '';
+    if (!gd) document.body.classList.remove('lock');
+    render(true);
+  }
+  function trkGo() {
+    if (gps) return;
+    gpsStart();
+    tk.st = 'run'; tk.armed = false;
+    tkId = setInterval(gpsPaint, 1000);
+    trkRender();
+  }
+  function trkPause() {
+    if (!gps) return;
+    if (tk.st === 'run') { gps.act += Date.now() - gps.segT; gps.paused = true; tk.st = 'pause'; }
+    else { gps.paused = false; gps.segT = Date.now(); gps.last = null; gps.fixT = 0; tk.st = 'run'; }
+    trkRender();
+  }
+  function trkStop() {
+    var ms = gpsMs(), g = gpsStop();
+    clearInterval(tkId); tkId = null;
+    if (!gd) wakeLock(false);
+    tk.km = g ? Math.round(g.km * 10) / 10 : 0;
+    tk.min = ms >= 30000 ? Math.max(1, Math.round(ms / 60000)) : 0;
+    tk.st = 'done'; tk.armed = false;
+    trkRender();
+  }
+  function trkSave() {
+    var km = Math.round((+tk.km || 0) * 10) / 10, min = tk.min, kf = tk.act === 'walk' ? 'kmw' : 'km', mf = tk.act === 'walk' ? 'mw' : 'dur', day = tk.day;
+    if (km > 0 || min > 0) {
+      edit(day, function (e) {
+        if (km > 0) e[kf] = Math.min(300, Math.round(((+e[kf] || 0) + km) * 10) / 10);
+        if (min > 0) e[mf] = Math.min(600, (+e[mf] || 0) + min);
+      });
+    }
+    trkClose();
+    toast(km > 0 ? 'Guardado: ' + fKm(km) + ' km.' : 'Guardado.');
+  }
+  function trkHtml() {
+    var t = tk, w = t.act === 'walk', body = '';
+    var head = '<div class="g-top"><button type="button" class="ico2" data-a="tx" aria-label="Salir"' + '>✕</button><div class="g-prog"><i style="width:' + (t.st === 'done' ? 100 : 0) + '%"></i></div><span class="g-count"></span></div>';
+    var alert = t.armed ? '<div class="alt warn g-exit"><b>¿Salir del paseo?</b> Se pierde este registro.<div class="row"><button type="button" class="btn" data-a="tx">Seguir</button><button type="button" class="btn danger" data-a="tclose">Descartar</button></div></div>' : '';
+    if (t.st === 'idle') {
+      body = '<div class="g-body"><span class="chip">Paseo libre</span><h2 class="g-title">Registrar con GPS</h2>' +
+        '<div class="tchips" role="group" aria-label="Tipo de paseo">' +
+        ['bici', 'walk'].map(function (a) { return '<button type="button" class="dchip' + (t.act === a ? ' on' : '') + '" data-a="tact" data-v="' + a + '" aria-pressed="' + (t.act === a) + '">' + (a === 'bici' ? '🚲 Bici' : '🚶 Caminata') + '</button>'; }).join('') + '</div>' +
+        '<p class="sub">Pide permiso de ubicación solo ahora. Dejá la pantalla encendida (podés usar la pantalla negra). No se guarda tu ruta: solo los kilómetros y el tiempo.</p>' +
+        '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="tgo">Iniciar</button><button type="button" class="btn" data-a="tclose">Cancelar</button></div></div>';
+    } else if (t.st === 'done') {
+      var sp = t.min >= 1 && t.km > 0 ? fKm(t.km / (t.min / 60)) : '—';
+      body = '<div class="g-body g-done"><h2 class="g-title" style="text-align:center">Paseo terminado</h2>' +
+        '<div class="wk-tiles"><div><b>' + fKm(t.km) + '</b><small>km</small></div><div><b>' + t.min + '</b><small>minutos</small></div><div><b>' + sp + '</b><small>km/h promedio</small></div></div>' +
+        '<div class="dur-row"><label for="trkkm">Kilómetros (podés corregirlos)</label><div class="reg-in"><input type="number" id="trkkm" inputmode="decimal" min="0" max="300" step="0.1" value="' + (t.km > 0 ? esc(String(t.km)) : '') + '" placeholder="0" aria-label="Kilómetros recorridos"></div><span class="sub">km</span></div>' +
+        '<p class="sub" style="text-align:center">Se suma a tu ' + (w ? 'caminata' : 'ciclismo') + ' de hoy.</p>' +
+        '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="tsave">Guardar</button><button type="button" class="btn" data-a="tx">Descartar</button></div></div>';
+    } else {
+      body = '<div class="g-body g-rest"><span class="chip">' + (w ? '🚶 Caminata' : '🚲 Bici') + (t.st === 'pause' ? ' · En pausa' : '') + '</span>' +
+        '<div class="g-ring"><div class="g-time" role="timer" data-gps="el">00:00</div></div>' +
+        '<div class="gps-live"><div><b data-gps="km">0</b><small>km</small></div><div><b data-gps="spd">0</b><small>km/h</small></div></div>' +
+        '<p class="sub gps-st" data-gps="st" aria-live="polite"></p>' +
+        '<div class="g-actions"><div class="row2"><button type="button" class="btn" data-a="tpause">' + (t.st === 'run' ? 'Pausar' : 'Seguir') + '</button><button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' +
+        '<button type="button" class="g-big g-focus" data-a="tstop">Terminar</button></div></div>';
+    }
+    return head + alert + body;
+  }
+  function trkRender() {
+    var h = $('#trk');
+    if (!tk) { h.hidden = true; h.innerHTML = ''; return; }
+    h.innerHTML = trkHtml() + (tk.black && gps ? blackHtml() : '');
+    gpsPaint();
+    var f = $('.g-focus', h);
+    if (f) f.focus({ preventScroll: true });
   }
 
   /* ---------- Armá tu plan ---------- */
@@ -718,11 +824,13 @@
         (r.type !== 'descanso' && !(e && e.move) ? '<div class="row"><button type="button" class="btn hard" data-a="hopen">Hoy es un día difícil</button></div>' : '') +
         (e && e.short ? '<p class="moved">Hiciste la versión corta de hoy. Cuenta igual: lo importante es no cortar la racha.</p>' : '') +
         vMoveRow(i) +
-        (r.type !== 'descanso' ? vDur(i, r, e) + vKm(i, r, e) : '') +
+        (r.type !== 'descanso' ? vDur(i, r, e) : '') +
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
       vOpt(r, e) +
+
+      vPaseo(i, r, e) +
 
       vTimer(r, e) +
 
@@ -1074,7 +1182,7 @@
     if (todayIdx() < 25 && m.st.logged < 20) return '';
     return '<section class="card cierre"><span class="chip">Cierre</span><h2>Tus 30 días</h2>' +
       '<p class="sub">Un repaso de todo el recorrido. Cada día que registraste cuenta, haya salido perfecto o no.</p>' +
-      '<div class="reg-sum"><div><small>Sesiones</small><b>' + m.st.sess + '</b></div><div><small>Mejor racha</small><b>' + m.c.maxStreak + '</b></div><div><small>Logros</small><b>' + m.medals + '/' + ACH.length + '</b></div>' + (kmStats().tot > 0 ? '<div><small>Km en bici</small><b>' + fKm(kmStats().tot) + '</b></div>' : '') + '</div>' +
+      '<div class="reg-sum"><div><small>Sesiones</small><b>' + m.st.sess + '</b></div><div><small>Mejor racha</small><b>' + m.c.maxStreak + '</b></div><div><small>Logros</small><b>' + m.medals + '/' + ACH.length + '</b></div>' + (kmStats('km', 'dur').tot > 0 ? '<div><small>Km en bici</small><b>' + fKm(kmStats('km', 'dur').tot) + '</b></div>' : '') + '</div>' +
       '<div class="row"><button type="button" class="btn primary go" data-a="share" data-m="month">Compartir resumen de los 30 días</button></div></section>';
   }
 
@@ -1684,7 +1792,7 @@
       '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
         '<div class="grid30">' + cells + '</div>' +
         '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
-      vNivel() + vTiempo() + vCiclismo() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
+      vNivel() + vTiempo() + vCiclismo() + vCaminatas() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
         '<p class="sub">Una app instalada desde el navegador no puede mandar avisos por su cuenta con el celular bloqueado. Por eso hay dos ayudas: un aviso dentro de la app y un archivo para tu calendario, que sí te avisa con la app cerrada.</p>' +
         '<label class="check"><input type="checkbox" id="rapp"' + (db.reminder.app !== false ? ' checked' : '') + '><span>Avisarme al abrir la app si todavía no registré el día</span></label>' +
@@ -1723,7 +1831,7 @@
     v.className = (animate ? 'anim ' : '') + 'view-' + ui.tab;
     v.innerHTML = VIEWS[ui.tab]();
     ui.pop = null; ui.celebrate = false;
-    window.scrollTo(0, keepScroll ? y : 0);
+    if (!keepScroll || window.scrollY !== y) window.scrollTo(0, keepScroll ? y : 0);
     if (animate) countUp();
     afterRender();
   }
@@ -1769,11 +1877,11 @@
 
   function csv() {
     var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-    var rows = [['Día', 'Fecha', 'Sesión prevista', 'Movimiento / sesión', 'Comidas variadas', 'Hidratación regular', 'Descanso suficiente', 'Bienestar / energía', 'Adherencia diaria', 'Minutos de sesión', 'Kilómetros', 'Notas']];
+    var rows = [['Día', 'Fecha', 'Sesión prevista', 'Movimiento / sesión', 'Comidas variadas', 'Hidratación regular', 'Descanso suficiente', 'Bienestar / energía', 'Adherencia diaria', 'Minutos de sesión', 'Kilómetros en bici', 'Km caminata', 'Min caminata', 'Notas']];
     for (var i = 1; i <= TOTAL; i++) {
       var d = dayDate(i), e = getE(i) || {}, a = adh(e);
       rows.push([i, key(d), routineFor(i).name, LBL[e.move] || '', LBL[e.food] || '', LBL[e.water] || '', LBL[e.rest] || '', LBL[e.energy] || '',
-        a == null ? '' : Math.round(a * 100) + '%', e.dur || '', e.km || '', e.notes || '']);
+        a == null ? '' : Math.round(a * 100) + '%', e.dur || '', e.km || '', e.kmw || '', e.mw || '', e.notes || '']);
     }
     return '\ufeff' + rows.map(function (r) { return r.map(q).join(';'); }).join('\r\n');
   }
@@ -2943,9 +3051,17 @@
       case 'iprev': ui.intro = Math.max(0, ui.intro - 1); introRender(); break;
       case 'idone': introDone(); break;
       case 'ggps': gd.gps = !gd.gps; gdRender(); break;
-      case 'gblack': gd.black = !gd.black; gdRender(); break;
+      case 'gblack': if (tk) { tk.black = !tk.black; trkRender(); } else { gd.black = !gd.black; gdRender(); } break;
+      case 'trkopen': trkOpen(); break;
+      case 'tact': tk.act = ds.v === 'walk' ? 'walk' : 'bici'; trkRender(); break;
+      case 'tgo': trkGo(); break;
+      case 'tpause': trkPause(); break;
+      case 'tstop': trkStop(); break;
+      case 'tsave': trkSave(); break;
+      case 'tx': if (tk.st === 'idle') trkClose(); else { tk.armed = !tk.armed; trkRender(); } break;
+      case 'tclose': trkClose(); break;
       case 'kmopen': ui.kmOpen = ui.day; render(true); break;
-      case 'kmstep': (function () { var cur = +(getE(ui.day) || {}).km || 0; setKm(ui.day, Math.max(0, Math.min(300, cur + (+ds.s)))); render(true); })(); break;
+      case 'kmstep': (function () { var f = ds.f === 'kmw' ? 'kmw' : ds.f === 'mw' ? 'mw' : 'km', cur = +(getE(ui.day) || {})[f] || 0; setNum(ui.day, f, Math.max(0, cur + (+ds.s)), f === 'mw' ? 600 : 300, f !== 'mw'); render(true); })(); break;
       case 'gwarm': gd.warm = !gd.warm; db.settings.warm = gd.warm; save(); gdRender(); break;
       case 'gcool': gd.cool = !gd.cool; db.settings.cool = gd.cool; save(); gdRender(); break;
       case 'swarm': db.settings.warm = !db.settings.warm; save(); render(true); break;
@@ -3065,6 +3181,9 @@
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'notes') edit(ui.day, function (e) { e.notes = ev.target.value; });
     else if (ev.target.id === 'km') setKm(ui.day, String(ev.target.value).replace(',', '.'));
+    else if (ev.target.id === 'kmw') setNum(ui.day, 'kmw', String(ev.target.value).replace(',', '.'), 300, true);
+    else if (ev.target.id === 'mw') setNum(ui.day, 'mw', ev.target.value, 600, false);
+    else if (ev.target.id === 'trkkm' && tk) tk.km = Math.max(0, Math.min(300, +String(ev.target.value).replace(',', '.') || 0));
     else if (ev.target.id === 'kmfix' && gd) setKm(gd.day, String(ev.target.value).replace(',', '.'));
     else if (ev.target.id === 'uname' || ev.target.id === 'iname') { db.settings.name = normSettings({ name: ev.target.value }).name; save(); }
     else if (ev.target.id === 'dur') { var dv = Math.floor(+ev.target.value); edit(ui.day, function (e) { if (dv > 0) e.dur = Math.min(600, dv); else delete e.dur; }); }
@@ -3081,7 +3200,7 @@
       restore(ev.target.files[0]); ev.target.value = '';
     } else if (ev.target.id === 'rtime' && /^\d{2}:\d{2}$/.test(ev.target.value)) {
       db.reminder.time = ev.target.value; save();
-    } else if (ev.target.id === 'dur' || ev.target.id === 'km') {
+    } else if (ev.target.id === 'dur' || ev.target.id === 'km' || ev.target.id === 'kmw' || ev.target.id === 'mw') {
       render(true);
     } else if (ev.target.id === 'rrest') {
       db.reminder.rest = ev.target.checked; save();
