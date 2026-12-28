@@ -1925,7 +1925,8 @@
     });
 
     var v = $('#view'), animate = anim == null ? !keepScroll : anim;
-    v.className = (animate ? 'anim ' : '') + 'view-' + ui.tab;
+    /* Sin animación de entrada cuando se preserva scroll (parches / toggles). */
+    v.className = (animate ? 'anim view-enter ' : '') + 'view-' + ui.tab;
     v.innerHTML = VIEWS[ui.tab]();
     ui.pop = null; ui.celebrate = false;
 
@@ -1939,6 +1940,7 @@
       holdScroll(y, 280);
       root.style.scrollBehavior = prevBehavior || '';
     } else {
+      /* Nueva sección: ir al inicio de una y animar tarjetas. */
       scrollPin = null;
       scrollLockY = null;
       body.style.position = '';
@@ -3235,7 +3237,14 @@
   /* ---------- Acciones ---------- */
   function act(a, ds) {
     switch (a) {
-      case 'tab': ui.tab = ds.t; ui.armed = false; render(false); break;
+      case 'tab':
+        /* Cambio de sección: siempre al tope + animación de entrada (no usa el bloqueo de scroll). */
+        ui.tab = ds.t;
+        ui.armed = false;
+        scrollPin = null;
+        scrollLockY = null;
+        render(false, true);
+        break;
       case 'prev': ui.day = clampDay(ui.day - 1); syncTimerMode(); render(true, true); break;
       case 'next': ui.day = clampDay(ui.day + 1); syncTimerMode(); render(true, true); break;
       case 'today': ui.day = clampDay(todayIdx()); syncTimerMode(); render(true, true); break;

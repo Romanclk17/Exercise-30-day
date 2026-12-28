@@ -2033,3 +2033,39 @@ html, body, #view {
   overflow-anchor: none;
   scroll-behavior: auto;
 }
+
+/* ==========================================================
+   Transición al cambiar de pestaña (no aplica a toggles)
+   ========================================================== */
+@keyframes viewEnter {
+  from { opacity: .55; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes riseTab {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+#view.view-enter {
+  animation: viewEnter .32s cubic-bezier(.2, .85, .25, 1) both;
+}
+#view.anim > * {
+  animation: riseTab .42s cubic-bezier(.2, .85, .25, 1) both;
+}
+#view.anim > .hero {
+  animation-name: fade;
+  animation-duration: .35s;
+}
+#view.anim > :nth-child(2) { animation-delay: .04s; }
+#view.anim > :nth-child(3) { animation-delay: .08s; }
+#view.anim > :nth-child(4) { animation-delay: .12s; }
+#view.anim > :nth-child(5) { animation-delay: .16s; }
+#view.anim > :nth-child(6) { animation-delay: .2s; }
+#view.anim > :nth-child(7) { animation-delay: .24s; }
+#view.anim > :nth-child(n+8) { animation-delay: .28s; }
+
+@media (prefers-reduced-motion: reduce) {
+  #view.view-enter,
+  #view.anim > * {
+    animation: none !important;
+  }
+}
