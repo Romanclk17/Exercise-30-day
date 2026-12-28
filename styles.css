@@ -1883,3 +1883,144 @@ textarea {
   border-radius: 14px;
   padding: 12px 14px;
 }
+
+/* ==========================================================
+   FIXES · scroll, grilla 30 días, modo guiado compacto
+   ========================================================== */
+
+/* contain:layout rompía la altura y el scroll al re-renderizar */
+.card, .tile {
+  contain: style;
+}
+
+/* Grilla de 30 días: degradé por opacidad (más fiable que color-mix con %) */
+.grid30 .cell {
+  position: relative;
+  isolation: isolate;
+  background: var(--bg) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  overflow: hidden;
+  min-height: 0;
+}
+.grid30 .cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  opacity: var(--p, 0);
+  pointer-events: none;
+  z-index: 0;
+}
+.grid30 .cell b,
+.grid30 .cell small {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+}
+.grid30 .cell.hi {
+  color: var(--on-accent) !important;
+  border-color: var(--accent);
+}
+.grid30 .cell.some {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+.grid30 .cell.now {
+  outline: 3px solid var(--coral);
+  outline-offset: 1px;
+}
+.grid30 .cell.fut {
+  opacity: .55;
+}
+.grid30 .cell:active {
+  transform: scale(.94);
+}
+
+/* Modo guiado: que el temporizador entre en pantalla sin tanto scroll */
+.guide {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.g-body {
+  padding: 14px 14px 16px;
+  gap: 10px;
+}
+.g-title {
+  font-size: clamp(1.25rem, 5.5vw, 1.75rem);
+  line-height: 1.15;
+}
+.g-rest .g-title {
+  font-size: clamp(1.15rem, 5vw, 1.45rem);
+}
+.g-ring {
+  width: min(52vw, 200px);
+  margin: 2px auto;
+}
+.g-time {
+  font-size: clamp(2.4rem, 10vw, 3.2rem);
+}
+.g-body .an-box.sm {
+  margin: 0 auto 2px;
+  padding: 4px;
+}
+.g-body .an-box.sm svg {
+  max-width: min(200px, 55vw);
+}
+.g-body .steps {
+  margin: 0;
+  padding-left: 18px;
+  gap: 4px;
+  font-size: .9rem;
+}
+.g-body .steps li {
+  margin: 0;
+}
+.g-dose {
+  margin: 0;
+  font-weight: 700;
+}
+.g-actions {
+  margin-top: 4px;
+  gap: 8px;
+}
+.g-big {
+  min-height: 52px;
+  font-size: 1.15rem;
+}
+.g-body .g-meta {
+  margin-bottom: -2px;
+}
+.g-body ol.steps + .btn {
+  margin-top: 2px;
+}
+/* En pantallas bajas: ocultar pasos de la ficha (siguen en "Ver ficha completa") */
+@media (max-height: 720px) {
+  .g-body > ol.steps {
+    display: none;
+  }
+  .g-body .an-box.sm svg {
+    max-width: min(160px, 42vw);
+  }
+  .g-ring {
+    width: min(44vw, 168px);
+  }
+}
+@media (max-height: 640px) {
+  .g-body .an-box.sm {
+    display: none;
+  }
+  .g-title {
+    font-size: 1.2rem;
+  }
+}
+
+/* Evitar que el foco de botones recién creados mueva el scroll */
+.seg-b:focus:not(:focus-visible),
+.face:focus:not(:focus-visible),
+.dchip:focus:not(:focus-visible),
+.bm-st:focus:not(:focus-visible) {
+  outline: none;
+}

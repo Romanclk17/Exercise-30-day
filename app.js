@@ -1488,7 +1488,7 @@
       '<p>Ningún número define tu salud. Dormir bien, moverte seguido, comer variado y hacerte tus controles médicos pesa más que cualquier cifra.</p></div></details>' +
       (charts ? '<h3>Tu evolución</h3>' + charts : (db.body.list.length ? '<p class="sub">Con dos mediciones vas a ver tu evolución en un gráfico.</p>' : '')) +
       (list ? '<h3>Últimas mediciones</h3><ul class="bm-list">' + list + '</ul>' : '') +
-      '<div class="row"><button type="button" class="btn" data-a="share" data-m="body">Compartir mi avance</button><button type="button" class="btn" data-a="bmoff">Desactivar medidas</button></div>' +
+      '<div class="row"><button type="button" class="btn" data-a="bmoff">Desactivar medidas</button></div>' +
       '<p class="foot">La imagen para compartir nunca muestra tu peso ni tu IMC. Esta herramienta no reemplaza la consulta con un profesional de la salud.</p></section>';
   }
 
@@ -1758,9 +1758,10 @@
     var s = stats(), t = todayIdx(), cells = '', i;
     for (i = 1; i <= TOTAL; i++) {
       var e = getE(i), a = adh(e), d = dayDate(i);
-      var cls = 'cell' + (a != null && a >= 0.5 ? ' hi' : '') + (a == null && isLogged(e) ? ' some' : '') + (i === t ? ' now' : '') + (i > t ? ' fut' : '');
+      var p = a != null ? a : 0;
+      var cls = 'cell' + (a != null && a >= 0.72 ? ' hi' : '') + (a == null && isLogged(e) ? ' some' : '') + (i === t ? ' now' : '') + (i > t ? ' fut' : '');
       var lab = 'Día ' + i + ', ' + fLong(d) + ', ' + (a != null ? Math.round(a * 100) + ' por ciento' : (isLogged(e) ? 'registrado' : 'sin registro'));
-      cells += '<button type="button" class="' + cls + '" style="--i:' + i + ';--p:' + (a != null ? a.toFixed(2) : 0) + '" data-a="goday" data-i="' + i + '" aria-label="' + esc(lab) + '"><b>' + i + '</b><small>' + fShort(d) + '</small></button>';
+      cells += '<button type="button" class="' + cls + '" style="--i:' + i + ';--p:' + p.toFixed(2) + '" data-a="goday" data-i="' + i + '" aria-label="' + esc(lab) + '"><b>' + i + '</b><small>' + fShort(d) + '</small></button>';
     }
 
     var standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -1787,11 +1788,11 @@
         '<div class="tile c3"><b data-count="' + s.streak + '">' + s.streak + '</b><span>' + (s.streak === 1 ? 'Día seguido' : 'Días seguidos') + '</span></div>' +
         '<div class="tile c4"><b data-count="' + s.logged + '" data-suf="/' + TOTAL + '">' + s.logged + '/' + TOTAL + '</b><span>Días con registro</span></div>' +
       '</div>' +
-      '<div class="row" style="margin:0"><button type="button" class="btn primary go" style="flex:1" data-a="share" data-m="plan">Compartir mi avance como imagen</button></div>' +
       vWeek(ui.week) +
-      '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo.</p>' +
+      '<section class="card"><h2>Los 30 días</h2><p class="sub">Tocá un día para verlo o completarlo. El color indica cuántos hábitos cumpliste ese día.</p>' +
         '<div class="grid30">' + cells + '</div>' +
-        '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div></section>' +
+        '<div class="legend"><span>Menos</span><i></i><span>Más hábitos cumplidos</span></div>' +
+        '<div class="row" style="margin-top:12px"><button type="button" class="btn primary go" style="flex:1" data-a="share" data-m="plan">Compartir mi avance</button></div></section>' +
       vNivel() + vTiempo() + vCiclismo() + vCaminatas() + vCierre() + vLogros() + vMarcas() + vSleepStats() + vMedidas() + inst + vSettings() +
       '<section class="card"><h2>Recordatorios</h2>' +
         '<p class="sub">Una app instalada desde el navegador no puede mandar avisos por su cuenta con el celular bloqueado. Por eso hay dos ayudas: un aviso dentro de la app y un archivo para tu calendario, que sí te avisa con la app cerrada.</p>' +
@@ -1821,7 +1822,7 @@
   }
 
   function render(keepScroll, anim) {
-    var y = window.scrollY;
+    var y = window.scrollY || document.documentElement.scrollTop || 0;
     document.querySelectorAll('.tab').forEach(function (b) {
       var on = b.dataset.t === ui.tab;
       b.classList.toggle('on', on);
@@ -1831,7 +1832,16 @@
     v.className = (animate ? 'anim ' : '') + 'view-' + ui.tab;
     v.innerHTML = VIEWS[ui.tab]();
     ui.pop = null; ui.celebrate = false;
-    if (!keepScroll || window.scrollY !== y) window.scrollTo(0, keepScroll ? y : 0);
+    if (keepScroll) {
+      /* Doble restauración: al reemplazar el DOM el navegador a veces resetea el scroll después del primer frame. */
+      window.scrollTo(0, y);
+      requestAnimationFrame(function () {
+        window.scrollTo(0, y);
+        requestAnimationFrame(function () { window.scrollTo(0, y); });
+      });
+    } else {
+      window.scrollTo(0, 0);
+    }
     if (animate) countUp();
     afterRender();
   }
@@ -1985,9 +1995,9 @@
       return '<li><button type="button" class="reg-li" data-a="ficha" data-f="' + esc(x.n) + '"><span><b>' + esc(x.n) + '</b><small>Última: ' + fShort(parse(x.last.d)) + ' · ' + esc(logTxt(x.last)) + '</small></span><span class="reg-best">' + esc(logTxt(x.best)) + '</span></button></li>';
     }).join('');
     return '<section class="card marcas"><h2>Tus marcas</h2>' +
-      (rows ? '<p class="sub">Tu mejor serie en cada ejercicio. Tocá uno para ver su evolución.</p><ul class="reg-list">' + rows + '</ul>' +
-        (names.length > 8 ? '<p class="sub">Y ' + (names.length - 8) + ' ejercicios más, en sus fichas.</p>' : '') +
-        '<div class="row"><button type="button" class="btn" data-a="share" data-m="marks">Compartir mis marcas</button></div>'
+      (rows
+        ? '<p class="sub">Tu mejor serie en cada ejercicio. Tocá uno para ver su evolución.</p><ul class="reg-list">' + rows + '</ul>' +
+          (names.length > 8 ? '<p class="sub">Y ' + (names.length - 8) + ' ejercicios más, en sus fichas.</p>' : '')
         : emptyArt('marcas') + '<p class="sub" style="text-align:center">Todavía no anotaste repeticiones ni pesos. Podés hacerlo durante el modo guiado o desde la ficha de cada ejercicio, y acá vas a ver cómo mejorás. Es opcional.</p>') +
       '</section>';
   }
@@ -2303,8 +2313,6 @@
       weekChart(wd) +
       '<p class="legend2"><span class="dotk on"></span> Sesión hecha <span class="dotk"></span> Sesión sin marcar</p>' +
       '<p class="wk-msg" role="status">' + weekMsg(wd) + '</p>' + habs + note +
-      '<div class="row"><button type="button" class="btn primary" data-a="share" data-m="week" data-w="' + w + '">Compartir esta semana</button>' +
-      (wd.done ? '<button type="button" class="btn" data-a="share" data-m="plan">Compartir mi avance</button>' : '') + '</div>' +
     '</section>';
   }
 
@@ -2769,8 +2777,7 @@
         (r.type === 'bici' ? '<div class="dur-row"><label for="kmfix">🚲 Kilómetros (podés corregirlos)</label><div class="reg-in"><input type="number" id="kmfix" inputmode="decimal" min="0" max="300" step="0.1" value="' + (e.km ? esc(String(e.km)) : '') + '" placeholder="0" aria-label="Kilómetros recorridos"></div><span class="sub">km</span></div>' : '') +
         (gd.prs && gd.prs.length ? '<p class="g-ach"><b>Marcas nuevas:</b> ' + gd.prs.map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join(' ') + '</p>' : '') +
         (ui.achQ && ui.achQ.length ? '<p class="g-ach"><b>Logros nuevos:</b> ' + ui.achQ.map(function (id) { var a = achById(id); return '<span class="chip">' + a.e + ' ' + esc(a.n) + '</span>'; }).join(' ') + '</p>' : '') +
-        '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="share" data-m="plan">Compartir mi avance</button>' +
-        '<button type="button" class="btn" data-a="gclose">Cerrar</button></div></div>';
+        '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="gclose">Cerrar</button></div></div>';
     } else if (s.kind === 'ex') {
       var x = stepLabel(s), bs = stepBase(s), fk = PLAN.alias[bs] || bs, f = PLAN.fichas[fk], hd = holdOf(bs);
       var nav = gd.single ? '' : '<div class="row2"><button type="button" class="btn" data-a="gprev">Anterior</button><button type="button" class="btn" data-a="gskip">Saltar</button></div>';
