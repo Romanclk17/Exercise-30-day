@@ -1930,6 +1930,51 @@
     el.checked = !!on;
     return true;
   }
+  function patchRingUI(glow) {
+    var host = document.querySelector('.hero .ring');
+    if (!host) return false;
+    var a = adh(getE(ui.day) || {});
+    host.outerHTML = ring(a, !!glow);
+    return true;
+  }
+  function patchSegUI(k, val) {
+    var buttons = document.querySelectorAll('button[data-a="set"][data-k="' + k + '"]');
+    if (!buttons.length) return false;
+    var i, b, on;
+    for (i = 0; i < buttons.length; i++) {
+      b = buttons[i];
+      on = val != null && b.getAttribute('data-v') === val;
+      b.className = 'seg-b' + (on ? ' on ' + val : '') + (on && ui.pop === k + ':' + val ? ' pop' : '');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    patchRingUI(false);
+    return true;
+  }
+  function patchTrestUI() {
+    var chips = document.querySelectorAll('button[data-a="trest"]');
+    if (!chips.length) return false;
+    var i, on;
+    for (i = 0; i < chips.length; i++) {
+      on = +chips[i].getAttribute('data-s') === tm.rest;
+      chips[i].classList.toggle('on', on);
+      chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var tEl = document.getElementById('tm-time');
+    if (tEl) tEl.textContent = fmt(tmShown());
+    var bar = document.getElementById('tm-bar');
+    if (bar) bar.style.width = Math.max(0, Math.min(100, tmPct())).toFixed(1) + '%';
+    return true;
+  }
+  function patchShopUI(name, on) {
+    var inputs = document.querySelectorAll('input[data-a="shop"]');
+    var i, el = null;
+    for (i = 0; i < inputs.length; i++) {
+      if (inputs[i].getAttribute('data-n') === name) { el = inputs[i]; break; }
+    }
+    if (!el) return false;
+    el.checked = !!on;
+    return true;
+  }
 
   /* Los números de las tarjetas suben desde cero al entrar a una pantalla. */
   function countUp() {
@@ -3262,7 +3307,10 @@
       case 'ficha': openFicha(ds.f); break;
       case 'close': closeFicha(); break;
       case 'tmode': tmReset(); tm.mode = ds.m; render(true); break;
-      case 'trest': tmReset(); tm.rest = +ds.s; tm.left = tm.rest; render(true); break;
+      case 'trest':
+        tmReset(); tm.rest = +ds.s; tm.left = tm.rest;
+        if (!patchTrestUI()) render(true);
+        break;
       case 'tgo': tmToggle(); render(true); break;
       case 'treset': tmReset(); render(true); break;
       case 'lap':
@@ -3272,22 +3320,27 @@
         break;
       case 'ics': downloadIcs(); break;
       case 'set':
-        var before = adh(getE(ui.day));
-        edit(ui.day, function (e) { if (e[ds.k] === ds.v) delete e[ds.k]; else e[ds.k] = ds.v; });
-        var now = getE(ui.day);
-        if (now && now[ds.k] === ds.v) ui.pop = ds.k + ':' + ds.v;
-        if (adh(now) === 1 && before !== 1) {
-          ui.celebrate = true;
-          toast('¡Día completo! Los cuatro hábitos al máximo.');
-          if (db.settings.sound) { ensureAudio(); beep(); }
-        }
-        render(true);
-        if (ui.celebrate) {
-          var hero = $('#view .hero');
-          if (hero) confetti(hero);
-          var doneCard = $('#view .day-done');
-          if (doneCard) confetti(doneCard);
-        }
+        (function () {
+          var before = adh(getE(ui.day));
+          edit(ui.day, function (e) { if (e[ds.k] === ds.v) delete e[ds.k]; else e[ds.k] = ds.v; });
+          var now = getE(ui.day);
+          var val = now && now[ds.k] ? now[ds.k] : null;
+          if (val) ui.pop = ds.k + ':' + val;
+          var done = adh(now) === 1 && before !== 1;
+          if (done) {
+            ui.celebrate = true;
+            toast('¡Día completo! Los cuatro hábitos al máximo.');
+            if (db.settings.sound) { ensureAudio(); beep(); }
+            /* Celebración: un re-render completo está bien (pasa poco). */
+            render(true);
+            var hero = $('#view .hero');
+            if (hero) confetti(hero);
+            var doneCard = $('#view .day-done');
+            if (doneCard) confetti(doneCard);
+            return;
+          }
+          if (!patchSegUI(ds.k, val)) render(true);
+        })();
         break;
       case 'ex':
         edit(ui.day, function (e) {
@@ -3301,7 +3354,9 @@
       case 'mday': ui.mdow = +ds.d; render(true); break;
       case 'shop':
         if (db.shop[ds.n]) delete db.shop[ds.n]; else db.shop[ds.n] = true;
-        save(); render(true); break;
+        save();
+        if (!patchShopUI(ds.n, !!db.shop[ds.n])) render(true);
+        break;
       case 'shopclear': db.shop = {}; save(); render(true); break;
       case 'csv': download(csv(), 'mis_registros_30_dias.csv', 'text/csv;charset=utf-8'); break;
       case 'backup': download(JSON.stringify(db, null, 2), 'copia_rutina_30_dias.json', 'application/json'); break;
