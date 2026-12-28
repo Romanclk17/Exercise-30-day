@@ -1591,6 +1591,24 @@
     var accentHex = ac === 'coral' ? '#E9502B' : ac === 'navy' ? '#2F6FB5' : '#0B6E67';
     if (m) m.setAttribute('content', dark ? '#0A1822' : accentHex);
   }
+  /* Solo marca los chips de tema/acento; el color lo aplica applyTheme() vía CSS. */
+  function patchThemeChips() {
+    var themeBtns = document.querySelectorAll('button[data-a="theme"]');
+    var accentBtns = document.querySelectorAll('button[data-a="accent"]');
+    if (!themeBtns.length && !accentBtns.length) return false;
+    var i, on, ac = db.settings.accent || 'teal';
+    for (i = 0; i < themeBtns.length; i++) {
+      on = themeBtns[i].getAttribute('data-v') === db.settings.theme;
+      themeBtns[i].classList.toggle('on', on);
+      themeBtns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    for (i = 0; i < accentBtns.length; i++) {
+      on = accentBtns[i].getAttribute('data-v') === ac;
+      accentBtns[i].classList.toggle('on', on);
+      accentBtns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    return true;
+  }
 
   function vSettings() {
     var th = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Noche']].map(function (x) {
@@ -3335,7 +3353,10 @@
         db.body.list = db.body.list.filter(function (x) { return x.d !== ds.d; });
         if (!db.body.list.length) { db.body.h = null; }
         ui.bm = null; save(); render(true); toast('Medición borrada.'); break;
-      case 'theme': db.settings.theme = ds.v; save(); applyTheme(); render(true); break;
+      case 'theme':
+        db.settings.theme = ds.v; save(); applyTheme();
+        if (!patchThemeChips()) render(true);
+        break;
       case 'sname':
         db.settings.shareName = !db.settings.shareName; save();
         if (!patchSettingSwitch('sname', db.settings.shareName)) render(true);
@@ -3355,7 +3376,10 @@
         if (!patchSettingSwitch('ssound', db.settings.sound)) render(true);
         if (db.settings.sound) { ensureAudio(); beepShort(); }
         break;
-      case 'accent': db.settings.accent = ds.v; save(); applyTheme(); render(true); break;
+      case 'accent':
+        db.settings.accent = ds.v; save(); applyTheme();
+        if (!patchThemeChips()) render(true);
+        break;
       case 'hpainstep': ui.hd.step = 'pain'; hardRender(); break;
       case 'hhurt': ui.hd.step = 'hurt'; hardRender(); break;
       case 'hrest':
