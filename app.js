@@ -1821,8 +1821,58 @@
     if (ui.achQ && ui.achQ.length && !gd && $('#welcome').hidden && $('#sheet').hidden) achPop();
   }
 
+  /* Ancla de scroll: guarda dónde estaba el control tocado para no “saltar” al re-renderizar. */
+  var scrollPin = null;
+  function pinScroll(el) {
+    if (!el || !el.getBoundingClientRect) {
+      scrollPin = { y: window.scrollY || document.documentElement.scrollTop || 0, top: null, a: '', extra: '' };
+      return;
+    }
+    var r = el.getBoundingClientRect();
+    scrollPin = {
+      y: window.scrollY || document.documentElement.scrollTop || 0,
+      top: r.top,
+      a: el.getAttribute('data-a') || '',
+      extra: el.getAttribute('data-d') || el.getAttribute('data-v') || el.getAttribute('data-k') || el.getAttribute('data-s') || el.getAttribute('data-m') || ''
+    };
+  }
+  function applyScrollY(y) {
+    y = Math.max(0, y);
+    window.scrollTo(0, y);
+    if (document.documentElement) document.documentElement.scrollTop = y;
+    if (document.body) document.body.scrollTop = y;
+  }
+  function restorePinnedScroll() {
+    var pin = scrollPin;
+    scrollPin = null;
+    if (!pin) return;
+    var y = pin.y;
+    if (pin.top != null && pin.a) {
+      var nodes = document.querySelectorAll('[data-a="' + pin.a + '"]');
+      var el = null, i;
+      for (i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        var ex = n.getAttribute('data-d') || n.getAttribute('data-v') || n.getAttribute('data-k') || n.getAttribute('data-s') || n.getAttribute('data-m') || '';
+        if (!pin.extra || ex === pin.extra) { el = n; break; }
+      }
+      if (!el && nodes.length) el = nodes[0];
+      if (el) y = (window.scrollY || document.documentElement.scrollTop || 0) + (el.getBoundingClientRect().top - pin.top);
+    }
+    applyScrollY(y);
+    requestAnimationFrame(function () {
+      applyScrollY(y);
+      requestAnimationFrame(function () { applyScrollY(y); });
+    });
+  }
+
   function render(keepScroll, anim) {
     var y = window.scrollY || document.documentElement.scrollTop || 0;
+    if (!scrollPin) scrollPin = { y: y, top: null, a: '', extra: '' };
+    /* Quitar foco evita que el navegador haga scrollIntoView del control recreado. */
+    try {
+      var ae = document.activeElement;
+      if (ae && ae !== document.body && ae.blur) ae.blur();
+    } catch (e) { /* sin foco */ }
     document.querySelectorAll('.tab').forEach(function (b) {
       var on = b.dataset.t === ui.tab;
       b.classList.toggle('on', on);
@@ -1833,17 +1883,52 @@
     v.innerHTML = VIEWS[ui.tab]();
     ui.pop = null; ui.celebrate = false;
     if (keepScroll) {
-      /* Doble restauración: al reemplazar el DOM el navegador a veces resetea el scroll después del primer frame. */
-      window.scrollTo(0, y);
-      requestAnimationFrame(function () {
-        window.scrollTo(0, y);
-        requestAnimationFrame(function () { window.scrollTo(0, y); });
-      });
+      restorePinnedScroll();
     } else {
-      window.scrollTo(0, 0);
+      scrollPin = null;
+      applyScrollY(0);
     }
     if (animate) countUp();
     afterRender();
+  }
+
+  /* Actualizaciones locales: no reconstruyen la pantalla (evitan saltos de scroll). */
+  function patchSleepUI() {
+    var e = getE(ui.day) || {}, sl = e.sleep;
+    var b = document.querySelector('.bm-in.sl .sl-v b');
+    if (!b) return false;
+    b.textContent = sl == null ? '—' : f1(sl);
+    var clr = document.querySelector('[data-a="sleepclr"]');
+    var row = clr ? clr.closest('.row') : null;
+    var box = document.querySelector('.bm-in.sl');
+    if (sl != null && !row && box) {
+      var div = document.createElement('div');
+      div.className = 'row';
+      div.style.justifyContent = 'center';
+      div.innerHTML = '<button type="button" class="link" data-a="sleepclr">Quitar el dato</button>';
+      box.insertAdjacentElement('afterend', div);
+    } else if (sl == null && row) {
+      row.remove();
+    }
+    return true;
+  }
+  function patchLapUI() {
+    var e = getE(ui.day) || {};
+    var out = document.querySelector('.laps output');
+    if (!out) return false;
+    out.textContent = String(e.vueltas || 0);
+    out.classList.remove('pop');
+    void out.offsetWidth;
+    out.classList.add('pop');
+    var minus = document.querySelector('.laps button[data-a="lap"][data-d="-1"]');
+    if (minus) minus.disabled = !e.vueltas;
+    return true;
+  }
+  function patchSettingSwitch(action, on) {
+    var el = document.querySelector('input[data-a="' + action + '"]');
+    if (!el) return false;
+    el.checked = !!on;
+    return true;
   }
 
   /* Los números de las tarjetas suben desde cero al entrar a una pantalla. */
@@ -3000,11 +3085,41 @@
         render(true); break;
       case 'sleep':
         edit(ui.day, function (e) { e.sleep = e.sleep == null ? 7 : Math.min(14, Math.max(2, e.sleep + (+ds.d) * 0.5)); });
-        render(true); break;
-      case 'sleepclr': edit(ui.day, function (e) { delete e.sleep; }); render(true); break;
+        if (!patchSleepUI()) render(true);
+        break;
+      case 'sleepclr':
+        edit(ui.day, function (e) { delete e.sleep; });
+        if (!patchSleepUI()) render(true);
+        break;
       case 'nrg':
         edit(ui.day, function (e) { if (e.nrg === +ds.v) delete e.nrg; else e.nrg = +ds.v; });
-        render(true); break;
+        (function () {
+          var e = getE(ui.day) || {}, n = e.nrg, faces = document.querySelectorAll('.faces .face');
+          if (!faces.length) { render(true); return; }
+          for (var i = 0; i < faces.length; i++) {
+            var v = i + 1, on = n === v;
+            faces[i].classList.toggle('on', on);
+            faces[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+          var sub = document.querySelector('.faces + .sub, .faces ~ .sub');
+          var card = document.querySelector('.faces');
+          var hint = card && card.parentNode ? card.parentNode.querySelector('h3 + .faces') : null;
+          var p = card && card.parentNode ? Array.prototype.filter.call(card.parentNode.querySelectorAll('p.sub'), function (x) {
+            return /Energía:/.test(x.textContent || '');
+          })[0] : null;
+          if (n) {
+            if (!p && card) {
+              p = document.createElement('p');
+              p.className = 'sub';
+              p.style.textAlign = 'center';
+              card.insertAdjacentElement('afterend', p);
+            }
+            if (p) p.textContent = 'Energía: ' + FNAME[n - 1].toLowerCase();
+          } else if (p) {
+            p.remove();
+          }
+        })();
+        break;
       case 'achsel': ui.achSel = ui.achSel === ds.id ? null : ds.id; render(true); break;
       case 'achok': welcomeClose(); break;
       case 'mvopen': ui.mv = null; openMove(); break;
@@ -3026,7 +3141,10 @@
         if (!db.body.list.length) { db.body.h = null; }
         ui.bm = null; save(); render(true); toast('Medición borrada.'); break;
       case 'theme': db.settings.theme = ds.v; save(); applyTheme(); render(true); break;
-      case 'sname': db.settings.shareName = !db.settings.shareName; save(); render(true); break;
+      case 'sname':
+        db.settings.shareName = !db.settings.shareName; save();
+        if (!patchSettingSwitch('sname', db.settings.shareName)) render(true);
+        break;
       case 'intro': introOpen(); break;
       case 'popen': openPlan(false); break;
       case 'hopen': openHard('menu'); break;
@@ -3034,9 +3152,14 @@
       case 'hardseen': db.seenHard = key(dayDate(todayIdx())); save(); render(true); break;
       case 'svoice':
         db.settings.voice = !db.settings.voice; save();
+        if (!patchSettingSwitch('svoice', db.settings.voice)) render(true);
         if (db.settings.voice) { say('Voz guiada activada. Te voy a leer los pasos de la sesión.'); }
-        render(true); break;
-      case 'ssound': db.settings.sound = !db.settings.sound; save(); if (db.settings.sound) { ensureAudio(); beepShort(); } render(true); break;
+        break;
+      case 'ssound':
+        db.settings.sound = !db.settings.sound; save();
+        if (!patchSettingSwitch('ssound', db.settings.sound)) render(true);
+        if (db.settings.sound) { ensureAudio(); beepShort(); }
+        break;
       case 'accent': db.settings.accent = ds.v; save(); applyTheme(); render(true); break;
       case 'hpainstep': ui.hd.step = 'pain'; hardRender(); break;
       case 'hhurt': ui.hd.step = 'hurt'; hardRender(); break;
@@ -3071,10 +3194,22 @@
       case 'kmstep': (function () { var f = ds.f === 'kmw' ? 'kmw' : ds.f === 'mw' ? 'mw' : 'km', cur = +(getE(ui.day) || {})[f] || 0; setNum(ui.day, f, Math.max(0, cur + (+ds.s)), f === 'mw' ? 600 : 300, f !== 'mw'); render(true); })(); break;
       case 'gwarm': gd.warm = !gd.warm; db.settings.warm = gd.warm; save(); gdRender(); break;
       case 'gcool': gd.cool = !gd.cool; db.settings.cool = gd.cool; save(); gdRender(); break;
-      case 'swarm': db.settings.warm = !db.settings.warm; save(); render(true); break;
-      case 'scool': db.settings.cool = !db.settings.cool; save(); render(true); break;
-      case 'swelcome': db.settings.welcome = !db.settings.welcome; save(); render(true); break;
-      case 'sphr': db.settings.phrases = !db.settings.phrases; save(); render(true); break;
+      case 'swarm':
+        db.settings.warm = !db.settings.warm; save();
+        if (!patchSettingSwitch('swarm', db.settings.warm)) render(true);
+        break;
+      case 'scool':
+        db.settings.cool = !db.settings.cool; save();
+        if (!patchSettingSwitch('scool', db.settings.cool)) render(true);
+        break;
+      case 'swelcome':
+        db.settings.welcome = !db.settings.welcome; save();
+        if (!patchSettingSwitch('swelcome', db.settings.welcome)) render(true);
+        break;
+      case 'sphr':
+        db.settings.phrases = !db.settings.phrases; save();
+        if (!patchSettingSwitch('sphr', db.settings.phrases)) render(true);
+        break;
       case 'wmood': ui.mood = ds.m; welcomeRender(); break;
       case 'wclose': welcomeClose(); break;
       case 'wday': welcomeClose(); goToday(); render(false); break;
@@ -3133,7 +3268,8 @@
       case 'lap':
         edit(ui.day, function (e) { e.vueltas = Math.max(0, (e.vueltas || 0) + (+ds.d)); if (!e.vueltas) delete e.vueltas; });
         if (+ds.d > 0) ui.pop = 'lap';
-        render(true); break;
+        if (!patchLapUI()) render(true);
+        break;
       case 'ics': downloadIcs(); break;
       case 'set':
         var before = adh(getE(ui.day));
@@ -3180,9 +3316,18 @@
     }
   }
 
+  /* Evita que el botón tome foco y el navegador haga scroll hasta él. */
+  document.addEventListener('mousedown', function (ev) {
+    var b = ev.target.closest('button[data-a], .seg-b, .face, .bm-st, .dchip, .mode, .optchip, .pchoice');
+    if (b && b.tagName === 'BUTTON') {
+      ev.preventDefault();
+      pinScroll(b);
+    }
+  }, true);
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-a]');
     if (!b || b.disabled) return;
+    pinScroll(b);
     act(b.dataset.a, b.dataset);
   });
   document.addEventListener('input', function (ev) {
