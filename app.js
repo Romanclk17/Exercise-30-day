@@ -1905,10 +1905,18 @@
     } catch (e) { /* sin foco */ }
 
     var root = document.documentElement;
+    var body = document.body;
     var prevBehavior = root.style.scrollBehavior;
-    var prevOverflow = root.style.overflow;
     root.style.scrollBehavior = 'auto';
-    if (keepScroll) root.style.overflow = 'hidden';
+
+    /* Congela la vista durante el reemplazo del DOM (técnica fixed-body). */
+    if (keepScroll) {
+      body.style.position = 'fixed';
+      body.style.top = '-' + y + 'px';
+      body.style.left = '0';
+      body.style.right = '0';
+      body.style.width = '100%';
+    }
 
     document.querySelectorAll('.tab').forEach(function (b) {
       var on = b.dataset.t === ui.tab;
@@ -1921,20 +1929,92 @@
     v.innerHTML = VIEWS[ui.tab]();
     ui.pop = null; ui.celebrate = false;
 
-    root.style.overflow = prevOverflow || '';
-
     if (keepScroll) {
+      body.style.position = '';
+      body.style.top = '';
+      body.style.left = '';
+      body.style.right = '';
+      body.style.width = '';
       y = resolvePinnedY();
-      holdScroll(y, 200);
+      holdScroll(y, 280);
       root.style.scrollBehavior = prevBehavior || '';
     } else {
       scrollPin = null;
       scrollLockY = null;
+      body.style.position = '';
+      body.style.top = '';
+      body.style.left = '';
+      body.style.right = '';
+      body.style.width = '';
       applyScrollY(0);
       root.style.scrollBehavior = prevBehavior || '';
     }
     if (animate) countUp();
     afterRender();
+  }
+
+  /* Reemplaza una tarjeta de #view sin reconstruir toda la pantalla. */
+  function replaceCardByH2(titleRe, html) {
+    if (!html) return false;
+    var cards = document.querySelectorAll('#view > .card, #view section.card');
+    var i, h2;
+    for (i = 0; i < cards.length; i++) {
+      h2 = cards[i].querySelector('h2');
+      if (h2 && titleRe.test(h2.textContent || '')) {
+        cards[i].outerHTML = html;
+        return true;
+      }
+    }
+    return false;
+  }
+  function patchOptCard() {
+    var r = routineFor(ui.day), e = getE(ui.day) || {};
+    return replaceCardByH2(/Ejercicios opcionales/, vOpt(r, e));
+  }
+  function patchTimerCard() {
+    var r = routineFor(ui.day), e = getE(ui.day) || {};
+    var html = vTimer(r, e);
+    if (!html) return false;
+    var card = document.querySelector('#view .card.timer');
+    if (!card) return replaceCardByH2(/^Cronómetro$/, html);
+    card.outerHTML = html;
+    return true;
+  }
+  function patchAchSel() {
+    var grid = document.querySelector('.ach-grid');
+    if (!grid) return false;
+    var buttons = grid.querySelectorAll('.ach');
+    var i, id, on;
+    for (i = 0; i < buttons.length; i++) {
+      id = buttons[i].getAttribute('data-id');
+      on = ui.achSel === id;
+      buttons[i].classList.toggle('sel', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var card = grid.closest('.card');
+    if (!card) return true;
+    var det = card.querySelector('.ach-det');
+    var hint = null;
+    var kids = card.children;
+    for (i = 0; i < kids.length; i++) {
+      if (kids[i].classList && kids[i].classList.contains('sub') && /Tocá un logro/.test(kids[i].textContent || '')) {
+        hint = kids[i]; break;
+      }
+    }
+    var sel = achById(ui.achSel);
+    if (sel) {
+      var c = achCtx(), got = !!db.ach[sel.id], cur = Math.min(sel.t, sel.v(c));
+      var html = '<div class="ach-det"><b>' + sel.e + ' ' + esc(sel.n) + '</b><p>' + esc(sel.d) + '</p><small>' +
+        (got ? 'Lo conseguiste el ' + fShort(parse(db.ach[sel.id])) + '.' : 'Tu progreso: ' + cur + ' de ' + sel.t + '.') + '</small></div>';
+      if (det) det.outerHTML = html;
+      else if (hint) hint.outerHTML = html;
+      else grid.insertAdjacentHTML('afterend', html);
+    } else {
+      var empty = '<p class="sub">Tocá un logro para ver qué hace falta.</p>';
+      if (det) det.outerHTML = empty;
+      else if (!hint) grid.insertAdjacentHTML('afterend', empty);
+    }
+    return true;
   }
 
   /* Actualizaciones locales: no reconstruyen la pantalla (evitan saltos de scroll). */
@@ -3169,10 +3249,23 @@
         if (ds.o) gdOpenHold(ds.o, -1);
         else gdOpenHold(routineFor(ui.day).work[+ds.i], +ds.i);
         break;
-      case 'optadd': case 'optdel': toggleOpt(ui.day, ds.o); render(true); break;
+      case 'optadd': case 'optdel':
+        toggleOpt(ui.day, ds.o);
+        if (!patchOptCard()) render(true);
+        break;
       case 'optdone':
         edit(ui.day, function (e) { e.optx = e.optx || {}; if (e.optx[ds.o]) delete e.optx[ds.o]; else e.optx[ds.o] = true; });
-        render(true); break;
+        (function () {
+          var on = !!(getE(ui.day) || {}).optx && !!(getE(ui.day).optx[ds.o]);
+          var inputs = document.querySelectorAll('input[data-a="optdone"]');
+          var i, el = null;
+          for (i = 0; i < inputs.length; i++) {
+            if (inputs[i].getAttribute('data-o') === ds.o) { el = inputs[i]; break; }
+          }
+          if (el) el.checked = on;
+          else render(true);
+        })();
+        break;
       case 'sleep':
         edit(ui.day, function (e) { e.sleep = e.sleep == null ? 7 : Math.min(14, Math.max(2, e.sleep + (+ds.d) * 0.5)); });
         if (!patchSleepUI()) render(true);
@@ -3210,7 +3303,10 @@
           }
         })();
         break;
-      case 'achsel': ui.achSel = ui.achSel === ds.id ? null : ds.id; render(true); break;
+      case 'achsel':
+        ui.achSel = ui.achSel === ds.id ? null : ds.id;
+        if (!patchAchSel()) render(true);
+        break;
       case 'achok': welcomeClose(); break;
       case 'mvopen': ui.mv = null; openMove(); break;
       case 'mvpick': ui.mv = +ds.n; openMove(); break;
@@ -3274,7 +3370,6 @@
       case 'gblack': if (tk) { tk.black = !tk.black; trkRender(); } else { gd.black = !gd.black; gdRender(); } break;
       case 'trkopen': trkOpen(); break;
       case 'tact': tk.act = ds.v === 'walk' ? 'walk' : 'bici'; trkRender(); break;
-      case 'tgo': trkGo(); break;
       case 'tpause': trkPause(); break;
       case 'tstop': trkStop(); break;
       case 'tsave': trkSave(); break;
@@ -3351,13 +3446,26 @@
       case 'goday': ui.day = +ds.i; ui.tab = 'hoy'; syncTimerMode(); render(false); break;
       case 'ficha': openFicha(ds.f); break;
       case 'close': closeFicha(); break;
-      case 'tmode': tmReset(); tm.mode = ds.m; render(true); break;
+      case 'tmode':
+        tmReset(); tm.mode = ds.m;
+        if (!patchTimerCard()) render(true);
+        break;
+      case 'tgo':
+        /* Mismo data-a en cronómetro de Hoy y en GPS de paseo: se decide por contexto. */
+        if (tk) trkGo();
+        else {
+          tmToggle();
+          if (!patchTimerCard()) render(true);
+        }
+        break;
+      case 'treset':
+        tmReset();
+        if (!patchTimerCard()) render(true);
+        break;
       case 'trest':
         tmReset(); tm.rest = +ds.s; tm.left = tm.rest;
-        if (!patchTrestUI()) render(true);
+        if (!patchTrestUI() && !patchTimerCard()) render(true);
         break;
-      case 'tgo': tmToggle(); render(true); break;
-      case 'treset': tmReset(); render(true); break;
       case 'lap':
         edit(ui.day, function (e) { e.vueltas = Math.max(0, (e.vueltas || 0) + (+ds.d)); if (!e.vueltas) delete e.vueltas; });
         if (+ds.d > 0) ui.pop = 'lap';
