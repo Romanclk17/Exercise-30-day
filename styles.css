@@ -2069,3 +2069,22 @@ html, body, #view {
     animation: none !important;
   }
 }
+
+/* V8.1 · grupos plegables de la pantalla Hoy: conserva tarjetas y lenguaje visual. */
+.today-group { padding: 0; overflow: hidden; }
+.today-group > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; min-height: 64px; padding: 13px 16px;
+}
+.today-group > summary::-webkit-details-marker { display: none; }
+.today-group > summary b { display: block; font-size: 1rem; }
+.today-group > summary small { display: block; color: var(--muted); margin-top: 3px; }
+.today-group > summary:focus-visible { outline: 3px solid var(--accent, #159b83); outline-offset: -3px; border-radius: 12px; }
+.today-group .group-mark { color: var(--muted); font-size: 1.35rem; transition: transform .2s ease; }
+.today-group[open] .group-mark { transform: rotate(180deg); }
+.today-group-body { padding: 0 12px 12px; }
+.today-group-body > .card { margin-top: 10px; }
+.today-group-body > .foot { padding: 4px 4px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .today-group .group-mark { transition: none; }
+}

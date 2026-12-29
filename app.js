@@ -156,7 +156,14 @@
     return (x.r ? x.r + ' rep' : '') + (x.r && x.w ? ' · ' : '') + (x.w ? f1(x.w) + ' kg' : '');
   }
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* sin almacenamiento */ } }
+  var storageWarned = false;
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+    catch (e) {
+      if (!storageWarned) { storageWarned = true; toast('No se pudieron guardar los cambios en este dispositivo. Liberá espacio o descargá una copia de seguridad.'); }
+      return false;
+    }
+  }
 
   function load() {
     try {
@@ -177,6 +184,8 @@
         return;
       }
     } catch (e) { /* datos dañados: se empieza de cero */ }
+    /* Una instalación nueva comienza hoy. La migración antigua también usa esta fecha como día 1. */
+    db.start = key(new Date());
     migrate();
   }
 
@@ -482,17 +491,21 @@
     } else if (dt > 4) { g.spd = 0; }
     gpsPaint();
   }
-  function gpsStart() {
-    if (gps || !gpsOk()) return;
-    gps = { m: 0, last: null, lastT: 0, fixT: 0, spd: 0, st: 'wait', jump: 0, act: 0, segT: Date.now(), paused: false, id: null };
+  function gpsWatch() {
+    if (!gps || gps.paused || !gpsOk() || gps.id != null) return;
     try {
-      gps.id = navigator.geolocation.watchPosition(function (pos) { gpsFix(pos.coords, pos.timestamp || Date.now()); }, function (err) {
-        if (!gps) return;
-        gps.st = err && err.code === 1 ? 'denied' : 'err';
-        gpsPaint();
+      gps.id = navigator.geolocation.watchPosition(function (pos) {
+        if (gps && !gps.paused) gpsFix(pos.coords, pos.timestamp || Date.now());
+      }, function (err) {
+        if (!gps || gps.paused) return;
+        gps.st = err && err.code === 1 ? 'denied' : 'err'; gpsPaint();
       }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
     } catch (e) { gps.st = 'err'; }
-    wakeLock(true);
+  }
+  function gpsStart() {
+    if (gps || !gpsOk()) return;
+    gps = { m: 0, last: null, lastT: 0, fixT: 0, spd: 0, st: 'wait', jump: 0, act: 0, segT: Date.now(), paused: false, hid: false, id: null };
+    gpsWatch(); wakeLock(true);
   }
   function gpsStop() {
     var out = gps ? { km: gps.m / 1000, st: gps.st } : null;
@@ -525,7 +538,7 @@
     if (!gps) return '';
     return '<div class="gps-live"><div><b data-gps="km">0</b><small>km</small></div><div><b data-gps="spd">0</b><small>km/h</small></div>' +
       '<button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' +
-      '<p class="sub gps-st" data-gps="st" aria-live="polite"></p>' +
+      '<p class="sub gps-st" data-gps="st"></p>' +
       '<p class="foot">El GPS solo funciona con la pantalla encendida. Si bloqueás el celular, los km se pausan.</p>';
   }
   function blackHtml() {
@@ -534,15 +547,19 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (!gps) return;
-    if (document.hidden) { gps.hid = true; gps.st = 'pause'; gpsPaint(); }
-    else {
-      wakeLock(true);
-      if (gps.hid) {
-        gps.hid = false;
-        gps.st = gps.last ? 'run' : 'wait';
-        gpsPaint();
-        toast('Mientras la pantalla estuvo apagada o en segundo plano no se sumaron kilómetros.');
-      }
+    if (document.hidden && !gps.paused) {
+      /* En una PWA el navegador puede suspender geolocalización en segundo plano.
+         Cerramos el tramo activo y detenemos watchPosition para no sumar saltos al volver. */
+      gps.act += Math.max(0, Date.now() - gps.segT);
+      gps.paused = true; gps.hid = true; gps.spd = 0; gps.st = 'pause';
+      if (gps.id != null) { try { navigator.geolocation.clearWatch(gps.id); } catch (e) {} gps.id = null; }
+      wakeLock(false); gpsPaint();
+      if (tk) tk.st = 'pause';
+    } else if (!document.hidden && gps.hid) {
+      gps.hid = false; gps.last = null; gps.fixT = 0;
+      if (tk) trkRender();
+      gpsPaint();
+      toast('El GPS quedó en pausa al salir de la app. Tocá «Seguir» para reanudar el registro.');
     }
   });
 
@@ -612,8 +629,14 @@
   }
   function trkPause() {
     if (!gps) return;
-    if (tk.st === 'run') { gps.act += Date.now() - gps.segT; gps.paused = true; tk.st = 'pause'; }
-    else { gps.paused = false; gps.segT = Date.now(); gps.last = null; gps.fixT = 0; tk.st = 'run'; }
+    if (tk.st === 'run') {
+      gps.act += Math.max(0, Date.now() - gps.segT); gps.paused = true; gps.spd = 0;
+      if (gps.id != null) { try { navigator.geolocation.clearWatch(gps.id); } catch (e) {} gps.id = null; }
+      tk.st = 'pause';
+    } else {
+      gps.paused = false; gps.segT = Date.now(); gps.last = null; gps.fixT = 0; gps.st = 'wait';
+      gpsWatch(); wakeLock(true); tk.st = 'run';
+    }
     trkRender();
   }
   function trkStop() {
@@ -657,7 +680,7 @@
       body = '<div class="g-body g-rest"><span class="chip">' + (w ? '🚶 Caminata' : '🚲 Bici') + (t.st === 'pause' ? ' · En pausa' : '') + '</span>' +
         '<div class="g-ring"><div class="g-time" role="timer" data-gps="el">00:00</div></div>' +
         '<div class="gps-live"><div><b data-gps="km">0</b><small>km</small></div><div><b data-gps="spd">0</b><small>km/h</small></div></div>' +
-        '<p class="sub gps-st" data-gps="st" aria-live="polite"></p>' +
+        '<p class="sub gps-st" data-gps="st"></p>' +
         '<div class="g-actions"><div class="row2"><button type="button" class="btn" data-a="tpause">' + (t.st === 'run' ? 'Pausar' : 'Seguir') + '</button><button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' +
         '<button type="button" class="g-big g-focus" data-a="tstop">Terminar</button></div></div>';
     }
@@ -828,6 +851,7 @@
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
+      '<details class="card today-group"><summary><span><b>Seguimiento diario</b><small>Hábitos, descanso y actividad complementaria</small></span><span class="group-mark" aria-hidden="true">⌄</span></summary><div class="today-group-body">' +
       vOpt(r, e) +
 
       vPaseo(i, r, e) +
@@ -842,16 +866,21 @@
         HAB.map(function (h) {
           return '<div class="q"><div><b>' + h[1] + '</b><small>' + h[2] + '</small></div>' + seg(h[0], e[h[0]], h[1]) + '</div>';
         }).join('') +
-      '</section>' +
+      '</section></div></details>' +
 
+      '<details class="card today-group"><summary><span><b>Información complementaria</b><small>Comidas, alternativas y notas personales</small></span><span class="group-mark" aria-hidden="true">⌄</span></summary><div class="today-group-body">' +
       '<section class="card"><h2>Comidas de ' + PLAN.dias[dow].toLowerCase() + '</h2>' + meals +
         '<p class="alt"><b>Alternativa económica:</b> ' + esc(PLAN.menu[dow][4]) + '</p></section>' +
 
       '<section class="card"><h2>Notas</h2>' +
         '<div class="field"><label for="notes" class="sub">¿Cómo me sentí? ¿Qué quiero ajustar mañana?</label>' +
         '<textarea id="notes" placeholder="Escribí lo que quieras recordar">' + esc(e.notes || '') + '</textarea></div></section>' +
-
-      '<p class="foot">Si estás cansado, con dolor o no te sentís bien, cambiá la sesión por descanso. ' + esc(PLAN.alarma) + '</p>';
+      '<section class="card"><h2>Tus datos</h2>' +
+        '<div class="pills"><span class="chip">Sin cuenta</span><span class="chip">Sin servidor</span><span class="chip">Sin seguimiento</span></div>' +
+        '<p class="sub">Todo se guarda solo en este dispositivo y no se envía a ningún lado. Como no hay nube, si cambiás de celular o borrás los datos del navegador podrías perderlo: descargá una copia de vez en cuando.</p>' +
+        '<div class="field"><label for="start">Fecha del día 1</label><input type="date" id="start" value="' + db.start + '"></div>' +
+        '<div class="row"><button type="button" class="btn primary" data-a="csv">Exportar a CSV</button><button type="button" class="btn" data-a="backup">Descargar copia</button><button type="button" class="btn" data-a="restore">Restaurar copia</button><button type="button" class="btn danger' + (ui.armed ? ' armed' : '') + '" data-a="reset">' + (ui.armed ? 'Tocá otra vez para borrar todo' : 'Borrar registros') + '</button></div></section>' +
+      '<p class="foot">Si estás cansado, con dolor o no te sentís bien, cambiá la sesión por descanso. ' + esc(PLAN.alarma) + '</p></div></details>';
   }
 
   /* ---------- Mover una sesión a otro día ---------- */
@@ -1823,12 +1852,8 @@
         '<div class="pills"><span class="chip">Sin cuenta</span><span class="chip">Sin servidor</span><span class="chip">Sin seguimiento</span></div>' +
         '<p class="sub">Todo se guarda solo en este dispositivo y no se envía a ningún lado. Como no hay nube, si cambiás de celular o borrás los datos del navegador podrías perderlo: descargá una copia de vez en cuando.</p>' +
         '<div class="field"><label for="start">Fecha del día 1</label><input type="date" id="start" value="' + db.start + '"></div>' +
-        '<div class="row">' +
-          '<button type="button" class="btn primary" data-a="csv">Exportar a CSV</button>' +
-          '<button type="button" class="btn" data-a="backup">Descargar copia</button>' +
-          '<button type="button" class="btn" data-a="restore">Restaurar copia</button>' +
-          '<button type="button" class="btn danger' + (ui.armed ? ' armed' : '') + '" data-a="reset">' + (ui.armed ? 'Tocá otra vez para borrar todo' : 'Borrar registros') + '</button>' +
-        '</div></section>';
+        '<div class="row"><button type="button" class="btn primary" data-a="csv">Exportar a CSV</button><button type="button" class="btn" data-a="backup">Descargar copia</button><button type="button" class="btn" data-a="restore">Restaurar copia</button><button type="button" class="btn danger' + (ui.armed ? ' armed' : '') + '" data-a="reset">' + (ui.armed ? 'Tocá otra vez para borrar todo' : 'Borrar registros') + '</button></div></section>';
+
   }
 
   /* ---------- Render ---------- */
@@ -2178,7 +2203,7 @@
         var o = JSON.parse(fr.result);
         if (!o || typeof o.days !== 'object') throw new Error('formato');
         db = {
-          start: /^\d{4}-\d{2}-\d{2}$/.test(o.start || '') ? o.start : PLAN.defaultStart,
+          start: /^\d{4}-\d{2}-\d{2}$/.test(o.start || '') ? o.start : key(new Date()),
           days: o.days, shop: o.shop && typeof o.shop === 'object' ? o.shop : {},
           reminder: o.reminder && /^\d{2}:\d{2}$/.test(o.reminder.time || '') ? { time: o.reminder.time, rest: !!o.reminder.rest, app: o.reminder.app !== false } : { time: '18:00', rest: false, app: true },
           seenWeek: +o.seenWeek || 0,
