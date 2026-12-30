@@ -2088,3 +2088,11 @@ html, body, #view {
 @media (prefers-reduced-motion: reduce) {
   .today-group .group-mark { transition: none; }
 }
+
+/* V8.2 · pausa con animación del próximo ejercicio */
+.g-rest .g-next-top{margin:0;text-align:center}
+.g-rest .an-box.sm{margin:0 auto}
+.g-rest .an-box.sm svg{max-width:min(170px,42vw)}
+@media (max-height:820px){.g-rest .an-box.sm svg{max-width:min(130px,34vw)}.g-rest .g-quote{display:none}}
+@media (max-height:640px){.g-rest .an-box.sm{display:block}.g-rest .an-box.sm svg{max-width:100px}.g-rest .g-ring{width:min(38vw,138px)}}
+.g-rest .an-box.sm svg{display:block;margin:0 auto}

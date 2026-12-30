@@ -552,9 +552,9 @@ PLAN.entrada = { fuerza: [
 ] };
 PLAN.calma = { fuerza: [
   ['Respiración profunda', 40, 'Inhalá por la nariz contando hasta 4 y soltá el aire despacio. Dejá que el pulso baje.'],
-  ['Estiramiento de cuádriceps', 30, 'Llevá un pie hacia el glúteo, con apoyo en una pared si lo necesitás. Quince segundos por pierna, sin dolor.'],
+  ['Estiramiento de cuádriceps', 30, 'Llevá un pie hacia el glúteo, con apoyo en una pared si lo necesitás. Primero una pierna y después la otra, sin dolor.'],
   ['Estiramiento de pecho', 30, 'Entrelazá las manos atrás y abrí el pecho. Respirá normal, sin rebotes.'],
-  ['Estiramiento de cadera', 40, 'Sostené la posición cómoda, sin rebotes, y respirá hondo.']
+  ['Estiramiento de cadera', 40, 'Sostené la posición cómoda de un lado y después del otro, sin rebotes, y respirá hondo.']
 ] };
 
 /* ---------- Paso 3 · Plan adaptable ---------- */

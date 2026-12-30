@@ -498,7 +498,7 @@
         if (gps && !gps.paused) gpsFix(pos.coords, pos.timestamp || Date.now());
       }, function (err) {
         if (!gps || gps.paused) return;
-        gps.st = err && err.code === 1 ? 'denied' : 'err'; gpsPaint();
+        gps.st = err && err.code === 1 ? 'denied' : (err && err.code === 3 ? 'wait' : 'err'); gpsPaint();
       }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
     } catch (e) { gps.st = 'err'; }
   }
@@ -557,9 +557,10 @@
       if (tk) tk.st = 'pause';
     } else if (!document.hidden && gps.hid) {
       gps.hid = false; gps.last = null; gps.fixT = 0;
+      if (!tk) { gps.paused = false; gps.segT = Date.now(); gps.st = 'wait'; gpsWatch(); wakeLock(true); }
       if (tk) trkRender();
       gpsPaint();
-      toast('El GPS quedó en pausa al salir de la app. Tocá «Seguir» para reanudar el registro.');
+      toast(tk ? 'El GPS quedó en pausa al salir de la app. Tocá «Seguir» para reanudar el registro.' : 'Volvimos a buscar la señal GPS. Los km del rato que estuviste afuera no se suman.');
     }
   });
 
@@ -851,10 +852,10 @@
         '<div class="sess-q"><b>' + q + '</b>' + seg('move', e.move, q) + '</div>' +
       '</section>' +
 
+      vPaseo(i, r, e) +
+
       '<details class="card today-group"><summary><span><b>Seguimiento diario</b><small>Hábitos, descanso y actividad complementaria</small></span><span class="group-mark" aria-hidden="true">⌄</span></summary><div class="today-group-body">' +
       vOpt(r, e) +
-
-      vPaseo(i, r, e) +
 
       vTimer(r, e) +
 
@@ -2409,7 +2410,7 @@
     tmClear();
     tm.state = 'done'; tm.left = 0;
     beep();
-    try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 250]); } catch (e) { /* sin vibración */ }
+    try { if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 700]); } catch (e) { /* sin vibración */ }
     toast('Pausa terminada. ¡A la próxima serie!');
     render(true);
   }
@@ -2669,13 +2670,21 @@
       else e.opt.push(name);
     });
   }
-  function optSteps(o, steps) {
-    var mk = function (label, last) { return { kind: 'ex', opt: true, name: o.n, base: o.n, label: label, dose: o.dose, last: last }; };
+  /* Series máximas de un opcional: sale de su dosis ("2 series", "1–2 series", "1 serie"). */
+  function optCap(o) {
+    var m = /(\d)(?:\s*–\s*(\d))?\s*series?/.exec(o.dose || '');
+    return m ? +(m[2] || m[1]) : 1;
+  }
+  /* o = opcional; ov = { v: serie actual, tot: series totales, last: es la última serie } */
+  function optSteps(o, steps, ov) {
+    ov = ov || { v: 1, tot: 1, last: true };
+    var tag = ov.tot > 1 ? ' · serie ' + ov.v + ' de ' + ov.tot : '';
+    var mk = function (label, last, side2) { return { kind: 'ex', opt: true, name: o.n, base: o.n, label: label, dose: o.dose, last: last, v: ov.v, tot: ov.tot, side2: !!side2 }; };
     if (o.sides) {
-      steps.push(mk(o.n + ' · lado derecho', false));
-      steps.push({ kind: 'rest', secs: 10, pk: 'general', side: true });
-      steps.push(mk(o.n + ' · lado izquierdo', true));
-    } else steps.push(mk(o.n, true));
+      steps.push(mk(o.n + tag + ' · lado derecho', false, false));
+      steps.push({ kind: 'rest', secs: 10, pk: 'general', side: true, q: '' });
+      steps.push(mk(o.n + tag + ' · lado izquierdo', ov.last, true));
+    } else steps.push(mk(o.n + tag, ov.last, false));
   }
   function stepLabel(s) { return s.opt ? s.label : gd.r.work[s.n]; }
   function stepBase(s) { return s.opt ? s.base : baseName(gd.r.work[s.n]); }
@@ -2715,7 +2724,7 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
     o.connect(g); g.connect(audio.destination);
     o.start(t); o.stop(t + 0.65);
-    try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) { /* sin vibración */ }
+    try { if (navigator.vibrate) navigator.vibrate(450); } catch (e) { /* sin vibración */ }
   }
 
   function gdNew(r, steps, single) {
@@ -2748,6 +2757,7 @@
     if (extra && extra.length && r.checklist) r = tempAdapt(r, extra);
     gdNew(r, [], false);
     gd.xp = extra || [];
+    if (r.type === 'bici' && gpsOk()) gd.gps = true;
     if (ui.mood === 'cansado') gd.rest = 60;
     if (short) { gd.short = true; gd.laps = gd.lapsMin = gd.lapsMax = 1; gd.warm = false; gd.cool = true; gd.rest = Math.min(gd.rest, 30); }
     gdRender();
@@ -2764,29 +2774,59 @@
     gdGo(0);
   }
 
+  /* Pausa corta entre actividades de calentamiento / vuelta a la calma (mínimo 5 s). */
+  var SIDED = { 'Estiramiento de cadera': 20, 'Estiramiento de cuádriceps': 15 };
+  function expandSides(list) {
+    var out = [];
+    list.forEach(function (f, j) {
+      var ps = SIDED[f[0]];
+      if (ps && !(f[1] < ps * 2 - 5)) {
+        out.push({ f: [f[0] + ' · lado derecho', ps, f[2]], j: j, anim: f[0] });
+        out.push({ f: [f[0] + ' · lado izquierdo', ps, f[2]], j: j, anim: f[0] });
+      } else out.push({ f: f, j: j, anim: f[0] });
+    });
+    return out;
+  }
   function gdBuild() {
     var r = gd.r, steps = [], n = r.work.length, v, k;
+    var rest = function (secs, extra) { var o = { kind: 'rest', secs: secs, q: '' }; if (extra) Object.keys(extra).forEach(function (x) { o[x] = extra[x]; }); return o; };
     if (r.checklist) {
-      for (v = 1; v <= gd.laps; v++) {
-        for (k = 0; k < n; k++) {
-          steps.push({ kind: 'ex', n: k, lap: v });
-          if (!(v === gd.laps && k === n - 1)) steps.push({ kind: 'rest', secs: gd.rest });
-        }
-      }
-      var oc = chosenOpts(gd.day);
+      var oc = chosenOpts(gd.day), caps = oc.map(function (nm) { return Math.min(gd.laps, optCap(optInfo(nm))); });
       gd.nopt = oc.length;
-      oc.forEach(function (nm) {
-        steps.push({ kind: 'rest', secs: gd.rest });
-        optSteps(optInfo(nm), steps);
+      var items = [];
+      for (v = 1; v <= gd.laps; v++) {
+        for (k = 0; k < n; k++) items.push([{ kind: 'ex', n: k, lap: v }]);
+        oc.forEach(function (nm, q) {
+          if (v > caps[q]) return;
+          var blk = [];
+          optSteps(optInfo(nm), blk, { v: v, tot: caps[q], last: v === caps[q] });
+          items.push(blk);
+        });
+      }
+      items.forEach(function (blk, j) {
+        if (j > 0) steps.push({ kind: 'rest', secs: gd.rest });
+        blk.forEach(function (st) { steps.push(st); });
       });
     } else {
       (PLAN.fases[r.type] || []).forEach(function (f) { steps.push({ kind: 'timed', name: f[0], secs: gd.short ? Math.max(60, Math.round(f[1] * 30)) : f[1] * 60, hint: f[2], pk: 'general' }); });
     }
     if (r.checklist && !gd.single) {
-      var wu = gd.warm ? phaseList(PLAN.entrada, r.type, gd.xp) : [], cd = gd.cool ? phaseList(PLAN.calma, r.type, gd.xp) : [];
-      if (gd.short) cd = cd.slice(0, 1);
-      var mk = function (f, ph, j, tot) { return { kind: 'timed', name: f[0], secs: f[1], hint: f[2], pk: 'general', phase: ph, pi: j + 1, pn: tot }; };
-      steps = wu.map(function (f, j) { return mk(f, 'Calentamiento', j, wu.length); }).concat(steps, cd.map(function (f, j) { return mk(f, 'Vuelta a la calma', j, cd.length); }));
+      var wu = gd.warm ? expandSides(phaseList(PLAN.entrada, r.type, gd.xp)) : [], cd = gd.cool ? expandSides(phaseList(PLAN.calma, r.type, gd.xp)) : [];
+      if (gd.short) cd = cd.filter(function (x) { return x.j === 0; });
+      var wn = wu.length ? wu[wu.length - 1].j + 1 : 0, cn = cd.length ? cd[cd.length - 1].j + 1 : 0;
+      var mk = function (x, ph, tot) { return { kind: 'timed', name: x.f[0], secs: x.f[1], hint: x.f[2], pk: 'general', phase: ph, pi: x.j + 1, pn: tot, anim: x.anim }; };
+      var pre = [], post = [];
+      wu.forEach(function (x, j) {
+        if (j === 0) pre.push(rest(10, { prep: true }));
+        else pre.push(rest(5, { brk: true, side: x.j === wu[j - 1].j }));
+        pre.push(mk(x, 'Calentamiento', wn));
+      });
+      cd.forEach(function (x, j) {
+        post.push(rest(5, { brk: true, side: j > 0 && x.j === cd[j - 1].j }));
+        post.push(mk(x, 'Vuelta a la calma', cn));
+      });
+      if (wu.length) pre.push(rest(5, { brk: true }));
+      steps = pre.concat(steps, post);
     }
     var exIdx = [];
     steps.forEach(function (s, j) { if (s.kind === 'ex') exIdx.push(j); });
@@ -2817,16 +2857,31 @@
       gdId = setInterval(gdTick, 250);
     } else {
       gd.run = false;
-      if (s && s.kind === 'ex' && holdOf(stepBase(s))) { gd.hp = 'idle'; gd.hsel = holdSecs(stepBase(s)); }
+      if (s && s.kind === 'ex' && holdOf(stepBase(s))) {
+        gd.hp = 'idle'; gd.hsel = holdSecs(stepBase(s));
+        /* Segundo lado: mismo tiempo que el primero, sin volver a pedirlo. */
+        if (s.side2 && gd.sideSecs) { gd.hsel = gd.sideSecs; if (gd.i >= 0) wakeLock(true); say(stepLabel(s)); gdHoldRun(); return; }
+      }
     }
     if (gd.i >= 0) wakeLock(true);
-    if (s) say(s.kind === 'ex' ? stepLabel(s) : s.kind === 'rest' ? (s.side ? 'Cambio de lado' : 'Pausa') : s.name);
+    if (s) {
+      if (s.kind === 'ex') say(stepLabel(s));
+      else if (s.kind === 'rest') {
+        var nxs = gd.steps[gd.i + 1], nm0 = nxs ? nextName(nxs) : '';
+        say((s.prep ? 'Preparate' : s.side ? 'Cambio de lado' : s.brk ? '' : 'Pausa') + (nm0 ? (s.prep || s.side || !s.brk ? '. ' : '') + 'Sigue: ' + nm0 : ''));
+      } else say(s.name);
+    }
     gdRender();
+  }
+  function nextName(nx) {
+    if (!nx) return '';
+    if (nx.kind === 'ex') return stepLabel(nx).replace(' · ', ', ').replace(' · ', ', ');
+    return String(nx.name || '').replace(' · ', ', ');
   }
 
   function gdAlert() {
     beep();
-    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* sin vibración */ }
+    try { if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 700]); } catch (e) { /* sin vibración */ }
   }
 
   /* Cuenta regresiva de un ejercicio por tiempo: 5 s para acomodarse y luego los segundos elegidos. */
@@ -2838,6 +2893,7 @@
     gdRender();
   }
   function gdHoldRun() {
+    gd.sideSecs = gd.hsel;
     gd.hp = 'run'; gd.total = gd.hsel; gd.left = gd.hsel; gd.endAt = Date.now() + gd.hsel * 1000; gd.run = true; gd.lastBeep = 0;
     beepLong();
     gdRender();
@@ -2863,9 +2919,13 @@
       gdGo(gd.i + 1);
       return;
     }
-    if (gd.run && (gd.hp === 'ready' || gd.hp === 'run') && rem <= 3) {
+    var cs = gd.steps[gd.i], isRestNow = cs && cs.kind === 'rest';
+    if (gd.run && (gd.hp === 'ready' || gd.hp === 'run' || isRestNow) && rem <= 3) {
       var c = Math.ceil(rem);
-      if (c >= 1 && c !== gd.lastBeep) { gd.lastBeep = c; beepShort(); }
+      if (c >= 1 && c !== gd.lastBeep) {
+        gd.lastBeep = c; beepShort();
+        if (gd.hp !== 'run') { say(['', 'uno', 'dos', 'tres'][c]); try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ } }
+      }
     }
     gdUpdate();
   }
@@ -3038,12 +3098,13 @@
           opts += '<h3>Vueltas</h3>' + gdChips(lv, gd.laps, 'glaps', 'n', '');
         }
         opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([20, 30, 45, 60], gd.rest, 'grest', 's', ' s');
-        var wmin = Math.round(phaseList(PLAN.entrada, r.type, gd.xp).reduce(function (a, f) { return a + f[1]; }, 0) / 60), cmin = Math.round(phaseList(PLAN.calma, r.type, gd.xp).reduce(function (a, f) { return a + f[1]; }, 0) / 60);
+        var wl = phaseList(PLAN.entrada, r.type, gd.xp), cl = phaseList(PLAN.calma, r.type, gd.xp);
+        var wmin = Math.round((wl.reduce(function (a, f) { return a + f[1]; }, 0) + 10 + 5 * wl.length) / 60), cmin = Math.round((cl.reduce(function (a, f) { return a + f[1]; }, 0) + 5 * cl.length) / 60);
         if (!gd.single) opts += '<label class="switch"><input type="checkbox" data-a="gwarm"' + (gd.warm ? ' checked' : '') + '><span>Calentamiento (unos ' + wmin + ' min)</span></label>' +
           '<label class="switch"><input type="checkbox" data-a="gcool"' + (gd.cool ? ' checked' : '') + '><span>Vuelta a la calma (unos ' + cmin + ' min)</span></label>';
         opts += '<h3>Ejercicios</h3><ol class="steps">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
         var oc = chosenOpts(gd.day);
-        opts += '<h3>Opcionales (al final)</h3><div class="chipwrap">' + optList().map(function (o) {
+        opts += '<h3>Opcionales (se hacen en cada vuelta)</h3><div class="chipwrap">' + optList().map(function (o) {
           var on = oc.indexOf(o.n) >= 0;
           return '<button type="button" class="optchip' + (on ? ' on' : '') + '" data-a="gopt" data-o="' + esc(o.n) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(o.n) + '</button>';
         }).join('') + '</div>';
@@ -3094,7 +3155,7 @@
       } else {
         var dose = hd ? 'Aguantá ' + gd.hsel + ' segundos' : (s.opt ? s.dose : doseOf(r, bs));
         var meta = s.opt
-          ? '<span class="chip">Opcional</span>'
+          ? '<span class="chip">Opcional' + (s.tot > 1 ? ' · serie ' + s.v + ' de ' + s.tot : '') + '</span>'
           : '<span class="chip">Vuelta ' + s.lap + ' de ' + gd.laps + '</span><span class="chip n">Ejercicio ' + (s.n + 1) + ' de ' + r.work.length + '</span>';
         var q1 = (i === gd.steps.findIndex(function (z) { return z.kind === 'ex'; }) && !s.opt && !gd.single) ? quote(qt(s, 'inicio')) : '';
         body = '<div class="g-body t-' + r.type + '"><div class="g-meta">' + meta + '</div>' +
@@ -3109,18 +3170,21 @@
             : '<button type="button" class="g-big g-focus" data-a="gdone">Hecho</button>') + nav + '</div></div>';
       }
     } else {
-      var nx = gd.steps[i + 1], isRest = s.kind === 'rest', nextTxt;
+      var nx = gd.steps[i + 1], isRest = s.kind === 'rest', nextTxt, nfk = '';
+      if (!isRest && nx && nx.kind === 'rest') nx = gd.steps[i + 2];
       if (!nx) nextTxt = 'Fin de la sesión';
-      else if (nx.kind === 'ex') nextTxt = esc(stepLabel(nx)) + (nx.opt ? '' : ' · vuelta ' + nx.lap + ' de ' + gd.laps);
-      else nextTxt = esc(nx.name);
-      var tchip = isRest ? (s.side ? 'Cambio de lado' : 'Pausa') : (s.phase ? s.phase + ' · ' + s.pi + ' de ' + s.pn : 'Fase ' + (i + 1) + ' de ' + n);
+      else if (nx.kind === 'ex') { nextTxt = esc(stepLabel(nx)) + (nx.opt ? '' : ' · vuelta ' + nx.lap + ' de ' + gd.laps); nfk = PLAN.alias[stepBase(nx)] || stepBase(nx); }
+      else { nextTxt = esc(nx.name); nfk = nx.anim || nx.name; }
+      var tchip = isRest ? (s.prep ? 'Preparate' : s.side ? 'Cambio de lado' : 'Pausa') : (s.phase ? s.phase + ' · ' + s.pi + ' de ' + s.pn : 'Fase ' + (i + 1) + ' de ' + n);
+      var aname = s.anim || s.name;
       var tart = (!isRest && s.phase)
-        ? (s.name === 'Respiración profunda' ? '<div class="breath" aria-hidden="true"><i></i></div>' : (window.Anim && Anim.has(s.name) ? '<div class="an-box sm" data-anim="' + esc(s.name) + '"></div>' : ''))
-        : '';
+        ? (s.name === 'Respiración profunda' ? '<div class="breath" aria-hidden="true"><i></i></div>' : (window.Anim && Anim.has(aname) ? '<div class="an-box sm" data-anim="' + esc(aname) + '"></div>' : ''))
+        : (isRest && nfk && window.Anim && Anim.has(nfk) ? '<div class="an-box sm" data-anim="' + esc(nfk) + '"></div>' : '');
       body = '<div class="g-body t-' + r.type + ' g-rest"><span class="chip">' + tchip + '</span>' +
         (isRest ? '' : '<h2 class="g-title">' + esc(s.name) + '</h2><p class="sub">' + esc(s.hint) + '</p>' + tart) +
+        (isRest ? '<p class="g-next g-next-top">Sigue: <b>' + nextTxt + '</b></p>' + tart : '') +
         gRing() + gpsPanel() + quote(qt(s, s.pk || 'general')) +
-        '<p class="g-next">Sigue: <b>' + nextTxt + '</b></p>' +
+        (isRest ? '' : '<p class="g-next">Sigue: <b>' + nextTxt + '</b></p>') +
         '<div class="g-actions"><div class="row2">' + (isRest ? '<button type="button" class="btn" data-a="gplus">+15 s</button>' : '') +
         '<button type="button" class="btn" data-a="gpause">' + (gd.run ? 'Pausar' : 'Seguir') + '</button></div>' +
         '<button type="button" class="g-big g-focus" data-a="gskip">' + (isRest ? 'Saltar pausa' : (s.phase ? 'Siguiente' : 'Siguiente fase')) + '</button></div></div>';
