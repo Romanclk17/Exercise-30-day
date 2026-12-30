@@ -29,3 +29,11 @@ Service Worker: `rutina30-v31`.
 - Textos un escalón más grandes: título, indicaciones, dosis y pasos.
 - «Anotá tu serie» queda plegado, con el dato de la última vez en la misma línea; se abre con un toque.
 - Los botones «Hecho / Anterior / Saltar» quedan fijos abajo, así que se puede deslizar la ficha sin perderlos.
+
+## GPS más visual (sw v33)
+- **Pantalla en vivo:** anillo que se llena hacia una meta (Libre, o 5/10/20 km en bici y 2/5/8 km caminando; en «Libre» da una vuelta por minuto), km en grande, tiempo, velocidad actual, promedio y máxima, y una línea de ritmo en vivo. Aviso con vibración y voz al llegar a la meta.
+- **Resumen al terminar:** km, minutos, promedio y máxima; insignias («Tu salida más larga», «Tu mejor ritmo promedio», «Tu primera salida»); comparación con la salida anterior y gráfico de ritmo con la línea del promedio.
+- **Gráfico de ritmo:** se guarda una velocidad cada 30 s (campos `sp`, `spw`, `vx`, `vxw` del día). No se guarda la ubicación ni la ruta. Máximo 480 muestras por salida.
+- **Historial «Tus salidas»** en Progreso (ciclismo y caminatas): las últimas 8 con barra de km; al abrir cada una, sus números, el gráfico de ritmo y un enlace a ese día.
+- **Imagen para compartir:** nuevo interruptor en Ajustes «Mostrar mis kilómetros en las imágenes para compartir» (apagado por defecto).
+- En el modo guiado de ciclismo con GPS también se guarda el ritmo, y el panel muestra el promedio.

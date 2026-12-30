@@ -2124,3 +2124,50 @@ html, body, #view {
 }
 .g-body .g-actions{position:sticky;bottom:0;z-index:3;padding:10px 0 6px;margin-top:6px;background:linear-gradient(to bottom,transparent,var(--surface) 22%)}
 .g-body{overflow:clip}
+
+/* V8.3 · GPS más visual: anillo de meta, gráfico de ritmo, historial de salidas */
+.trk-live{align-items:center;text-align:center;gap:10px}
+.trk-ring{position:relative;width:min(64vw,36vh,250px);aspect-ratio:1;margin:2px auto}
+.trk-ring svg{width:100%;height:100%;display:block}
+.rg-track{fill:none;stroke:var(--line);stroke-width:14}
+.rg-prog{fill:none;stroke:var(--accent);stroke-width:14;stroke-linecap:round;transition:stroke-dashoffset .9s ease}
+.trk-ring.paused .rg-prog{stroke:var(--muted);opacity:.7}
+.rg-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.rg-in b{font-size:clamp(2.6rem,13vw,3.6rem);line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.rg-in small{color:var(--muted);font-weight:700;font-size:.95rem;margin-top:-2px}
+.rg-in span{margin-top:6px;font-size:1.1rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.trk-tiles3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin:2px 0 0}
+.trk-tiles3 div{background:var(--bg);border-radius:14px;padding:10px 4px;min-width:0}
+.trk-tiles3 b{font-size:1.55rem}
+.trk-tiles3 small{font-size:.76rem}
+.live-spark{width:100%;height:44px;display:block}
+.live-spark polyline{stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;opacity:.85}
+.g-sub{margin:6px 0 0;font-size:.95rem}
+.badges-r{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.badge-r{background:var(--coral-soft);color:var(--coral-t);font-weight:700;font-size:.88rem;padding:5px 12px;border-radius:999px}
+.trk-cmp{text-align:center;margin:0}
+.pace .pc-base{stroke:var(--line);stroke-width:1.5}
+.pace .pc-avg{stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 4}
+.pace svg{overflow:visible}
+.rides-h{margin:16px 0 6px;font-size:1rem}
+.rides{display:grid;gap:8px}
+.ride{background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ride summary{list-style:none;display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:10px;padding:11px 12px;cursor:pointer}
+.ride summary::-webkit-details-marker{display:none}
+.rd-d{font-weight:700;font-size:.9rem}
+.rd-bar{display:block;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.rd-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#7CF0DC))}
+.rd-km{font-variant-numeric:tabular-nums;font-size:.95rem}
+.ride[open] summary{border-bottom:1px solid var(--line)}
+.rd-body{padding:6px 12px 12px;display:grid;gap:6px}
+.rd-body .link{justify-self:center}
+.view-progreso .ride .wk-tiles{margin:6px 0}
+.ride summary{grid-template-columns:82px 1fr auto}
+.rd-d{white-space:nowrap}
+.rd-body .link{color:var(--teal-t);font-weight:700}
+@media (max-height:720px){
+  .trk-ring{width:min(52vw,30vh,210px)}
+  .trk-tiles3 b{font-size:1.3rem}
+  .trk-live{gap:6px}
+}
+@media (max-height:680px){.live-spark{display:none}.trk-tiles3 small{font-size:.7rem}}
