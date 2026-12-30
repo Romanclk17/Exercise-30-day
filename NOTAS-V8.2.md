@@ -37,3 +37,9 @@ Service Worker: `rutina30-v31`.
 - **Historial «Tus salidas»** en Progreso (ciclismo y caminatas): las últimas 8 con barra de km; al abrir cada una, sus números, el gráfico de ritmo y un enlace a ese día.
 - **Imagen para compartir:** nuevo interruptor en Ajustes «Mostrar mis kilómetros en las imágenes para compartir» (apagado por defecto).
 - En el modo guiado de ciclismo con GPS también se guarda el ritmo, y el panel muestra el promedio.
+
+## Silueta del recorrido (sw v34)
+- Ajustes → "Guardar la silueta de mis recorridos" (apagado por defecto). Si está apagado no se recolecta nada.
+- Durante la salida solo se guardan puntos en memoria; al terminar queda una forma de ~40 puntos normalizada (0–100) con su velocidad (`e.rt` bici, `e.rtw` caminata). No se guardan coordenadas reales ni escala: no se puede ubicar el recorrido.
+- Se dibuja en el resumen al terminar y en "Tus salidas", sobre un fondo generado por la app: cuadrícula suave en tema claro, curvas de nivel en tema oscuro. Verde = ritmo normal, naranja = más rápido, rojo = más lento. Círculo lleno = salida, hueco = llegada.
+- Salidas guiadas con GPS (días de bici) también la guardan.

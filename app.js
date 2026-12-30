@@ -44,7 +44,7 @@
     var ac = o && (o.accent === 'coral' || o.accent === 'navy') ? o.accent : 'teal';
     return {
       phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false),
-      name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName), shareKm: !!(o && o.shareKm),
+      name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName), shareKm: !!(o && o.shareKm), route: !!(o && o.route),
       warm: !(o && o.warm === false), cool: !(o && o.cool === false),
       voice: !!(o && o.voice === true), sound: !(o && o.sound === false), accent: ac
     };
@@ -432,7 +432,7 @@
   }
   /* Historial de salidas: barra de km, y al abrir cada una, sus números y su gráfico de ritmo. */
   function ridesList(kf, mf, best) {
-    var spf = kf === 'km' ? 'sp' : 'spw', vxf = kf === 'km' ? 'vx' : 'vxw', rows = [], i, n = 0;
+    var spf = kf === 'km' ? 'sp' : 'spw', vxf = kf === 'km' ? 'vx' : 'vxw', rtf = kf === 'km' ? 'rt' : 'rtw', rows = [], i, n = 0;
     for (i = TOTAL; i >= 1 && n < 8; i--) {
       var e = getE(i);
       if (!e || !(e[kf] > 0)) continue;
@@ -441,7 +441,7 @@
       var tiles = '<div class="wk-tiles trk-tiles"><div><b>' + fKm(km) + '</b><small>km</small></div><div><b>' + (mn ? mn : '—') + '</b><small>minutos</small></div><div><b>' + (v ? fKm(v) : '—') + '</b><small>km/h prom.</small></div></div>';
       rows.push('<details class="ride"><summary><span class="rd-d">' + fRide(i) + '</span><span class="rd-bar"><i style="width:' + Math.max(6, Math.round(km / best * 100)) + '%"></i></span><b class="rd-km">' + fKm(km) + ' km</b></summary>' +
         '<div class="rd-body">' + tiles + (vx > 0 ? '<p class="sub" style="text-align:center;margin:0">Velocidad máxima: <b>' + Math.round(vx) + ' km/h</b></p>' : '') +
-        (sp && sp.length >= 3 ? paceSvg(sp, v, mn) : '<p class="sub" style="text-align:center">Esta salida no tiene gráfico de ritmo (se anotó a mano o es anterior a esta mejora).</p>') +
+        routeSvg(e[rtf], v) + (sp && sp.length >= 3 ? paceSvg(sp, v, mn) : '<p class="sub" style="text-align:center">Esta salida no tiene gráfico de ritmo (se anotó a mano o es anterior a esta mejora).</p>') +
         '<button type="button" class="link" data-a="goday" data-i="' + i + '">Ver ese día</button></div></details>');
     }
     return rows.length ? '<h3 class="rides-h">Tus salidas</h3><div class="rides">' + rows.join('') + '</div>' : '';
@@ -504,9 +504,57 @@
     g.st = 'run';
     if (d >= 5) {
       if (d / dt > 20 && g.jump < 3) { g.jump++; }
-      else { g.m += d; g.last = p; g.lastT = t; g.jump = 0; g.spd = Math.min(70, d / dt * 3.6); if (g.spd > g.vmax) g.vmax = g.spd; }
+      else { g.m += d; g.last = p; g.lastT = t; g.jump = 0; g.spd = Math.min(70, d / dt * 3.6); if (g.spd > g.vmax) g.vmax = g.spd; gpsPt(p, t, g.spd); }
     } else if (dt > 4) { g.spd = 0; }
     gpsPaint();
+  }
+  /* Silueta: solo mientras dura la salida se guardan puntos en memoria; al terminar queda una forma de ~40 puntos normalizada (0-100), sin coordenadas reales. */
+  function gpsPt(p, t, v) {
+    var g = gps;
+    if (!db.settings.route) return;
+    if (!g.rp) g.rp = [];
+    var l = g.rp[g.rp.length - 1];
+    if (l && t - l[3] < 8000 && hav({ lat: l[0], lon: l[1] }, p) < 15) return;
+    g.rp.push([p.lat, p.lon, v, t]);
+    if (g.rp.length > 1200) g.rp = g.rp.filter(function (q, k) { return k % 2 === 0; });
+  }
+  function routeShape(rp, km) {
+    if (!rp || rp.length < 8 || !(km >= 0.3)) return null;
+    var n = Math.min(40, rp.length), a = [], k, lat0 = rp[0][0] * Math.PI / 180, cl = Math.cos(lat0);
+    for (k = 0; k < n; k++) a.push(rp[Math.round(k * (rp.length - 1) / (n - 1))]);
+    var xs = a.map(function (q) { return q[1] * cl; }), ys = a.map(function (q) { return -q[0]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var sc = Math.max(x1 - x0, y1 - y0);
+    if (!(sc > 0)) return null;
+    var ox = (100 - (x1 - x0) / sc * 100) / 2, oy = (100 - (y1 - y0) / sc * 100) / 2, out = [];
+    a.forEach(function (q, j) { out.push(Math.round(ox + (xs[j] - x0) / sc * 100), Math.round(oy + (ys[j] - y0) / sc * 100), Math.round(q[2])); });
+    return out;
+  }
+  var rtN = 0;
+  function routeSvg(rt, avg) {
+    if (!Array.isArray(rt) || rt.length < 12 || rt.length % 3) return '';
+    var pts = [], k, ok = true;
+    for (k = 0; k < rt.length; k += 3) {
+      var x = +rt[k], y = +rt[k + 1], v = +rt[k + 2];
+      if (!(x >= 0 && x <= 100 && y >= 0 && y <= 100)) { ok = false; break; }
+      pts.push([20 + x * 1.6, 20 + y * 1.6, v > 0 ? v : 0]);
+    }
+    if (!ok) return '';
+    var vm = avg > 0 ? avg : (pts.reduce(function (s, q) { return s + q[2]; }, 0) / pts.length || 1), segs = '', id = 'rt' + (++rtN), j;
+    for (j = 1; j < pts.length; j++) {
+      var v = (pts[j][2] + pts[j - 1][2]) / 2, c = v >= vm * 1.15 ? 'f' : (v <= vm * 0.7 ? 's' : 'm');
+      segs += '<line x1="' + pts[j - 1][0].toFixed(1) + '" y1="' + pts[j - 1][1].toFixed(1) + '" x2="' + pts[j][0].toFixed(1) + '" y2="' + pts[j][1].toFixed(1) + '" class="rt-' + c + '"/>';
+    }
+    var grid = '', cont = '';
+    for (j = 1; j < 6; j++) grid += '<line x1="' + j * 50 + '" y1="0" x2="' + j * 50 + '" y2="200"/>' + (j < 4 ? '<line x1="0" y1="' + j * 50 + '" x2="300" y2="' + j * 50 + '"/>' : '');
+    for (j = 0; j < 5; j++) cont += '<ellipse cx="150" cy="100" rx="' + (40 + j * 34) + '" ry="' + (28 + j * 24) + '"/>';
+    var e = pts[pts.length - 1], s0 = pts[0];
+    return '<figure class="lg-fig rt-fig"><svg viewBox="0 0 300 200" role="img" aria-label="Silueta del recorrido, sin mapa. Verde: ritmo normal, naranja: más rápido, rojo: más lento.">' +
+      '<defs><clipPath id="' + id + '"><rect width="300" height="200" rx="14"/></clipPath></defs><g clip-path="url(#' + id + ')"><rect width="300" height="200" class="rt-bg"/>' +
+      '<g class="rt-grid">' + grid + '</g><g class="rt-cont">' + cont + '</g></g>' +
+      '<g class="rt-line" fill="none" stroke-linecap="round" stroke-linejoin="round">' + segs + '</g>' +
+      '<circle cx="' + s0[0].toFixed(1) + '" cy="' + s0[1].toFixed(1) + '" r="6" class="rt-s"/><circle cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="6" class="rt-e"/></svg>' +
+      '<figcaption class="sub">Silueta del recorrido · <span class="rt-k m">ritmo normal</span> <span class="rt-k f">más rápido</span> <span class="rt-k s">más lento</span></figcaption></figure>';
   }
   function gpsWatch() {
     if (!gps || gps.paused || !gpsOk() || gps.id != null) return;
@@ -537,7 +585,7 @@
   function gpsAvg() { var h = gpsMs() / 3600000; return gps && h > 0.0083 ? gps.m / 1000 / h : 0; }
   function gpsStop() {
     gpsSample(true);
-    var out = gps ? { km: gps.m / 1000, st: gps.st, sp: gps.sp, vmax: gps.vmax } : null;
+    var out = gps ? { km: gps.m / 1000, st: gps.st, sp: gps.sp, vmax: gps.vmax, rt: routeShape(gps.rp, gps.m / 1000) } : null;
     if (gps && gps.id != null) { try { navigator.geolocation.clearWatch(gps.id); } catch (e) { /* sin GPS */ } }
     gps = null;
     return out;
@@ -708,7 +756,7 @@
     if (!gd) wakeLock(false);
     tk.km = g ? Math.round(g.km * 10) / 10 : 0;
     tk.min = ms >= 30000 ? Math.max(1, Math.round(ms / 60000)) : 0;
-    tk.sp = g ? g.sp : []; tk.vmax = g ? Math.round(g.vmax * 10) / 10 : 0;
+    tk.rt = g ? g.rt : null; tk.sp = g ? g.sp : []; tk.vmax = g ? Math.round(g.vmax * 10) / 10 : 0;
     tk.prev = prevRide(tk.act === 'walk' ? 'kmw' : 'km', tk.act === 'walk' ? 'mw' : 'dur', tk.day);
     tk.st = 'done'; tk.armed = false;
     trkRender();
@@ -728,6 +776,7 @@
         if (km > 0) e[kf] = Math.min(300, Math.round(((+e[kf] || 0) + km) * 10) / 10);
         if (min > 0) e[mf] = Math.min(600, (+e[mf] || 0) + min);
         if (km > 0 && tk.sp && tk.sp.length >= 3) { e[tk.act === 'walk' ? 'spw' : 'sp'] = tk.sp.slice(0, 480); if (tk.vmax > 0) e[tk.act === 'walk' ? 'vxw' : 'vx'] = tk.vmax; }
+        if (km > 0 && tk.rt) e[tk.act === 'walk' ? 'rtw' : 'rt'] = tk.rt;
       });
     }
     trkClose();
@@ -761,7 +810,7 @@
       body = '<div class="g-body g-done"><h2 class="g-title" style="text-align:center">' + (w ? 'Caminata terminada' : 'Paseo terminado') + '</h2>' + (badges ? '<div class="badges-r">' + badges + '</div>' : '') +
         '<div class="wk-tiles trk-tiles"><div><b>' + fKm(t.km) + '</b><small>km</small></div><div><b>' + t.min + '</b><small>minutos</small></div><div><b>' + (sp ? fKm(sp) : '—') + '</b><small>km/h promedio</small></div></div>' +
         (t.vmax > 0 ? '<p class="sub" style="text-align:center;margin:0">Velocidad máxima: <b>' + Math.round(t.vmax) + ' km/h</b></p>' : '') +
-        paceSvg(t.sp, sp, t.min) + cmp +
+        routeSvg(t.rt, sp) + paceSvg(t.sp, sp, t.min) + cmp +
         '<div class="dur-row"><label for="trkkm">Kilómetros (podés corregirlos)</label><div class="reg-in"><input type="number" id="trkkm" inputmode="decimal" min="0" max="300" step="0.1" value="' + (t.km > 0 ? esc(String(t.km)) : '') + '" placeholder="0" aria-label="Kilómetros recorridos"></div><span class="sub">km</span></div>' +
         '<p class="sub" style="text-align:center">Se suma a tu ' + (w ? 'caminata' : 'ciclismo') + ' de hoy.</p>' +
         '<div class="g-actions"><button type="button" class="g-big g-focus" data-a="tsave">Guardar</button><button type="button" class="btn" data-a="tx">Descartar</button></div></div>';
@@ -1747,6 +1796,7 @@
       '<h3>Tu nombre o apodo</h3><div class="field"><label for="uname" class="sub">Opcional. La app te saluda con él y se guarda solo en este dispositivo.</label>' +
       '<input type="text" id="uname" maxlength="24" autocomplete="nickname" placeholder="Por ejemplo: Román" value="' + esc(nm()) + '"></div>' +
       '<label class="switch"><input type="checkbox" data-a="sname"' + (db.settings.shareName ? ' checked' : '') + '><span>Mostrar mi nombre en las imágenes para compartir</span></label>' +
+      '<label class="switch"><input type="checkbox" data-a="srt"' + (db.settings.route ? ' checked' : '') + '><span>Guardar la silueta de mis recorridos (solo la forma, sin mapa ni ubicación)</span></label>' +
       '<label class="switch"><input type="checkbox" data-a="skm"' + (db.settings.shareKm ? ' checked' : '') + '><span>Mostrar mis kilómetros en las imágenes para compartir</span></label>' +
       '<h3>Tu plan</h3><p class="sub">' + esc(planSummary()) + '</p><div class="row"><button type="button" class="btn" data-a="popen">Personalizar mi plan</button></div>' +
       '<button type="button" class="link" data-a="intro">Ver la introducción de nuevo</button>' +
@@ -3102,6 +3152,7 @@
     edit(gd.day, function (e) {
       if (gk && gk.km >= 0.1) e.km = Math.min(300, Math.round(((+e.km || 0) + gk.km) * 10) / 10);
       if (gk && gk.km >= 0.3 && gk.sp && gk.sp.length >= 3) { e.sp = gk.sp.slice(0, 480); if (gk.vmax > 0) e.vx = Math.round(gk.vmax * 10) / 10; }
+      if (gk && gk.km >= 0.3 && gk.rt) e.rt = gk.rt;
       if (r.checklist) {
         var all = r.work.every(function (x, n) { return e.ex && e.ex[n]; });
         if (!e.move) e.move = all ? 'yes' : 'part';
@@ -3129,7 +3180,7 @@
     }
     if (gps) {
       var gx = gpsStop();
-      if (gx && gx.km >= 0.2 && gd && !gd.single) { var gdz = gd.day; edit(gdz, function (e) { e.km = Math.min(300, Math.round(((+e.km || 0) + gx.km) * 10) / 10); if (gx.sp && gx.sp.length >= 3) { e.sp = gx.sp.slice(0, 480); if (gx.vmax > 0) e.vx = Math.round(gx.vmax * 10) / 10; } }); }
+      if (gx && gx.km >= 0.2 && gd && !gd.single) { var gdz = gd.day; edit(gdz, function (e) { e.km = Math.min(300, Math.round(((+e.km || 0) + gx.km) * 10) / 10); if (gx.sp && gx.sp.length >= 3) { e.sp = gx.sp.slice(0, 480); if (gx.vmax > 0) e.vx = Math.round(gx.vmax * 10) / 10; } if (gx.km >= 0.3 && gx.rt) e.rt = gx.rt; }); }
     }
     if (gd && gd.i >= gd.steps.length) ui.achQ = [];
     wakeLock(false);
@@ -3552,6 +3603,10 @@
       case 'sname':
         db.settings.shareName = !db.settings.shareName; save();
         if (!patchSettingSwitch('sname', db.settings.shareName)) render(true);
+        break;
+      case 'srt':
+        db.settings.route = !db.settings.route; save();
+        if (!patchSettingSwitch('srt', db.settings.route)) render(true);
         break;
       case 'skm':
         db.settings.shareKm = !db.settings.shareKm; save();

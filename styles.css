@@ -2171,3 +2171,18 @@ html, body, #view {
   .trk-live{gap:6px}
 }
 @media (max-height:680px){.live-spark{display:none}.trk-tiles3 small{font-size:.7rem}}
+
+/* V8.4 · Silueta del recorrido (sin mapa): fondo cuadrícula en claro, curvas de nivel en oscuro */
+:root{--rt-bg:#F1F6F4;--rt-line:#D5E3DE;--rt-m:#0F8F73;--rt-f:#E8963A;--rt-s:#D0543F;--rt-g:1;--rt-c:0;--rt-dot:#0A5F4C}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rt-bg:#0F2A3D;--rt-line:#1E4258;--rt-m:#7CF0DC;--rt-f:#FFC46B;--rt-s:#FF8A73;--rt-g:0;--rt-c:1;--rt-dot:#fff}}
+:root[data-theme="dark"]{--rt-bg:#0F2A3D;--rt-line:#1E4258;--rt-m:#7CF0DC;--rt-f:#FFC46B;--rt-s:#FF8A73;--rt-g:0;--rt-c:1;--rt-dot:#fff}
+.rt-fig svg{border-radius:14px;overflow:hidden}
+.rt-bg{fill:var(--rt-bg)}
+.rt-grid{stroke:var(--rt-line);stroke-width:1;opacity:var(--rt-g)}
+.rt-cont{fill:none;stroke:var(--rt-line);stroke-width:1.2;opacity:var(--rt-c)}
+.rt-line line{stroke-width:5}
+.rt-m{stroke:var(--rt-m)}.rt-f{stroke:var(--rt-f)}.rt-s{stroke:var(--rt-s)}
+circle.rt-s{fill:var(--rt-dot);stroke:none}
+circle.rt-e{fill:var(--rt-bg);stroke:var(--rt-dot);stroke-width:3}
+.rt-k{white-space:nowrap}.rt-k::before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle;background:var(--rt-m)}
+.rt-k.f::before{background:var(--rt-f)}.rt-k.s::before{background:var(--rt-s)}
