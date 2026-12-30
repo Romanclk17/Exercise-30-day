@@ -2242,14 +2242,17 @@
   }
   function regHtml(bs, i) {
     var dk = key(dayDate(gd.day));
-    if (!gd.reg || gd.reg.i !== i) gd.reg = { i: i, r: '', w: '' };
+    if (!gd.reg || gd.reg.i !== i) gd.reg = { i: i, r: '', w: '', open: false };
     var g = gd.reg, last = logLast(bs, dk), best = logBest(bs, dk), rg = doseRange(gd.r);
     var info = last
       ? '<p class="sub">Última vez: <b>' + esc(logTxt(last)) + '</b>' + (best && logBetter(best.w, best.r, last.w, last.r) ? ' · tu marca: <b>' + esc(logTxt(best)) + '</b>' : '') +
         ' <button type="button" class="info rm" data-a="regsame">Repetir</button></p>'
       : '<p class="sub">Si querés, anotá cuánto hiciste y la app te muestra cómo mejorás.</p>';
     var wt = regKind(bs) === 'rp';
-    return '<div class="reg"><h3>Anotá tu serie <small>(opcional)</small></h3><div class="reg-row' + (wt ? '' : ' one') + '">' +
+    var sum = last ? 'Última vez: ' + logTxt(last) : 'Opcional';
+    var head = '<button type="button" class="reg-head" data-a="regtog" aria-expanded="' + (g.open ? 'true' : 'false') + '"><span><b>Anotá tu serie</b><small>' + esc(sum) + '</small></span><i aria-hidden="true">' + (g.open ? '▴' : '▾') + '</i></button>';
+    if (!g.open) return '<div class="reg fold">' + head + '</div>';
+    return '<div class="reg">' + head + '<div class="reg-row' + (wt ? '' : ' one') + '">' +
       regCtl('r', 'Repeticiones', '', 1, g.r, (last && last.r) || rg, 'greg-') + (wt ? regCtl('w', 'Peso', 'kg', 0.5, g.w, last && last.w, 'greg-') : '') + '</div>' +
       (wt ? '<p class="sub reg-hint">Si usás mancuernas o botellas, anotá el peso de cada una.</p>' : '') + info + '</div>';
   }
@@ -3358,6 +3361,7 @@
       case 'gopen': gdOpen(); break;
       case 'gopt': toggleOpt(gd.day, ds.o); gdRender(); break;
       case 'gphr': db.settings.phrases = !db.settings.phrases; save(); gdRender(); break;
+      case 'regtog': if (gd.reg) { gd.reg.open = !gd.reg.open; gdRender(); } break;
       case 'hsecs': var hb0 = stepBase(gd.steps[gd.i]); db.settings.hold[hb0] = +ds.s; gd.hsel = +ds.s; save(); gdRender(); break;
       case 'hstart': gdHoldReady(); break;
       case 'hcancel': gdHoldCancel(); break;

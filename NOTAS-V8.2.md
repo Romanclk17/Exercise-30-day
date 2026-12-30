@@ -23,3 +23,9 @@ Cambios sobre V8.1 a partir de las pruebas en el celular.
 - Vibración más larga y fuerte al terminar pausas y temporizadores.
 
 Service Worker: `rutina30-v31`.
+
+## Legibilidad del modo guiado (sw v32)
+- Animación del ejercicio a todo el ancho de la tarjeta (hasta unos 320 px); en pantallas bajas se achica sola.
+- Textos un escalón más grandes: título, indicaciones, dosis y pasos.
+- «Anotá tu serie» queda plegado, con el dato de la última vez en la misma línea; se abre con un toque.
+- Los botones «Hecho / Anterior / Saltar» quedan fijos abajo, así que se puede deslizar la ficha sin perderlos.
