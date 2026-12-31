@@ -43,3 +43,8 @@ Service Worker: `rutina30-v31`.
 - Durante la salida solo se guardan puntos en memoria; al terminar queda una forma de ~40 puntos normalizada (0–100) con su velocidad (`e.rt` bici, `e.rtw` caminata). No se guardan coordenadas reales ni escala: no se puede ubicar el recorrido.
 - Se dibuja en el resumen al terminar y en "Tus salidas", sobre un fondo generado por la app: cuadrícula suave en tema claro, curvas de nivel en tema oscuro. Verde = ritmo normal, naranja = más rápido, rojo = más lento. Círculo lleno = salida, hueco = llegada.
 - Salidas guiadas con GPS (días de bici) también la guardan.
+
+## Ajustes de V8.4 (sw v35)
+- Pantalla negra: nuevo interruptor "Bloquear el toque en la pantalla negra" (activado por defecto, se guarda en Ajustes). Con el bloqueo, un roce no la cierra: hay que mantener apretado ~1,2 s (barra de progreso abajo). Sin bloqueo, un toque la cierra como antes.
+- Calentamiento y vuelta a la calma: pausa de 10 s entre actividades (y antes del primer ejercicio). Entre lados de un mismo estiramiento siguen 5 s.
+- Ejercicios con temporizador (calentamiento, calma y aguantes): la voz dice "tres, dos, uno" en los últimos 3 segundos, con pitido y vibración.

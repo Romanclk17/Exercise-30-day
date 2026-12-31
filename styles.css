@@ -2186,3 +2186,10 @@ circle.rt-s{fill:var(--rt-dot);stroke:none}
 circle.rt-e{fill:var(--rt-bg);stroke:var(--rt-dot);stroke-width:3}
 .rt-k{white-space:nowrap}.rt-k::before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle;background:var(--rt-m)}
 .rt-k.f::before{background:var(--rt-f)}.rt-k.s::before{background:var(--rt-s)}
+
+/* V8.4 · Pantalla negra con bloqueo táctil */
+.sw-mini{min-height:40px;font-size:.88rem;font-weight:500;margin-top:2px}
+.sw-mini input{width:20px;height:20px}
+.blackout{position:fixed;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.blackout .bo-fill{position:absolute;left:0;bottom:0;height:4px;width:0;background:#3a3a3a}
+.blackout.holding .bo-fill{width:100%;transition:width 1.2s linear}

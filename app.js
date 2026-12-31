@@ -44,7 +44,7 @@
     var ac = o && (o.accent === 'coral' || o.accent === 'navy') ? o.accent : 'teal';
     return {
       phrases: !(o && o.phrases === false), hold: h, theme: th, welcome: !(o && o.welcome === false),
-      name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName), shareKm: !!(o && o.shareKm), route: !!(o && o.route),
+      name: nm, intro: !!(o && o.intro), shareName: !!(o && o.shareName), shareKm: !!(o && o.shareKm), route: !!(o && o.route), blackLock: !(o && o.blackLock === false),
       warm: !(o && o.warm === false), cool: !(o && o.cool === false),
       voice: !!(o && o.voice === true), sound: !(o && o.sound === false), accent: ac
     };
@@ -647,13 +647,17 @@
   function gpsPanel() {
     if (!gps) return '';
     return '<div class="gps-live"><div><b data-gps="km">0</b><small>km</small></div><div><b data-gps="spd">0</b><small>km/h ahora</small></div><div><b data-gps="avg">0</b><small>km/h prom.</small></div>' +
-      '<button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' +
+      '<button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' + lockSwitch() +
       '<p class="sub gps-st" data-gps="st"></p>' +
       '<p class="foot">El GPS solo funciona con la pantalla encendida. Si bloqueás el celular, los km se pausan.</p>';
   }
   function blackHtml() {
-    return '<div class="blackout" data-a="gblack" role="button" tabindex="0" aria-label="Tocá para volver a la pantalla normal"><div class="bo-in"><b><span data-gps="km">0</span> km</b>' +
-      '<span><span data-gps="el">00:00</span> · <span data-gps="spd">0</span> km/h</span><small data-gps="st"></small><small>Tocá para volver</small></div></div>';
+    var lk = db.settings.blackLock;
+    return '<div class="blackout' + (lk ? ' locked' : '') + '"' + (lk ? ' data-lock="1"' : ' data-a="gblack"') + ' role="button" tabindex="0" aria-label="' + (lk ? 'Mantené apretado para volver a la pantalla normal' : 'Tocá para volver a la pantalla normal') + '"><div class="bo-in"><b><span data-gps="km">0</span> km</b>' +
+      '<span><span data-gps="el">00:00</span> · <span data-gps="spd">0</span> km/h</span><small data-gps="st"></small><small>' + (lk ? '🔒 Mantené apretado para volver' : 'Tocá para volver') + '</small></div>' + (lk ? '<i class="bo-fill"></i>' : '') + '</div>';
+  }
+  function lockSwitch() {
+    return '<label class="switch sw-mini"><input type="checkbox" data-a="sbl"' + (db.settings.blackLock ? ' checked' : '') + '><span>Bloquear el toque en la pantalla negra</span></label>';
   }
   document.addEventListener('visibilitychange', function () {
     if (!gps) return;
@@ -821,7 +825,7 @@
         '<div class="gps-live trk-tiles3"><div><b data-gps="spd">0</b><small>km/h ahora</small></div><div><b data-gps="avg">0</b><small>km/h promedio</small></div><div><b data-gps="max">0</b><small>km/h máx.</small></div></div>' +
         '<svg class="live-spark" viewBox="0 0 280 44" aria-hidden="true"><polyline data-gps="spark" points="0,44" fill="none"/></svg>' +
         '<p class="sub gps-st" data-gps="st"></p>' +
-        '<div class="g-actions"><div class="row2"><button type="button" class="btn" data-a="tpause">' + (t.st === 'run' ? 'Pausar' : 'Seguir') + '</button><button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' +
+        '<div class="g-actions"><div class="row2"><button type="button" class="btn" data-a="tpause">' + (t.st === 'run' ? 'Pausar' : 'Seguir') + '</button><button type="button" class="btn" data-a="gblack">Pantalla negra</button></div>' + lockSwitch() +
         '<button type="button" class="g-big g-focus" data-a="tstop">Terminar</button></div></div>';
     }
     return head + alert + body;
@@ -2918,7 +2922,7 @@
     gdGo(0);
   }
 
-  /* Pausa corta entre actividades de calentamiento / vuelta a la calma (mínimo 5 s). */
+  /* Pausa entre actividades de calentamiento / vuelta a la calma: 10 s (5 s al cambiar de lado). */
   var SIDED = { 'Estiramiento de cadera': 20, 'Estiramiento de cuádriceps': 15 };
   function expandSides(list) {
     var out = [];
@@ -2962,14 +2966,14 @@
       var pre = [], post = [];
       wu.forEach(function (x, j) {
         if (j === 0) pre.push(rest(10, { prep: true }));
-        else pre.push(rest(5, { brk: true, side: x.j === wu[j - 1].j }));
+        else pre.push(rest(x.j === wu[j - 1].j ? 5 : 10, { brk: true, side: x.j === wu[j - 1].j }));
         pre.push(mk(x, 'Calentamiento', wn));
       });
       cd.forEach(function (x, j) {
-        post.push(rest(5, { brk: true, side: j > 0 && x.j === cd[j - 1].j }));
+        post.push(rest(j > 0 && x.j === cd[j - 1].j ? 5 : 10, { brk: true, side: j > 0 && x.j === cd[j - 1].j }));
         post.push(mk(x, 'Vuelta a la calma', cn));
       });
-      if (wu.length) pre.push(rest(5, { brk: true }));
+      if (wu.length) pre.push(rest(10, { brk: true }));
       steps = pre.concat(steps, post);
     }
     var exIdx = [];
@@ -3064,11 +3068,11 @@
       return;
     }
     var cs = gd.steps[gd.i], isRestNow = cs && cs.kind === 'rest';
-    if (gd.run && (gd.hp === 'ready' || gd.hp === 'run' || isRestNow) && rem <= 3) {
+    if (gd.run && (gd.hp === 'ready' || gd.hp === 'run' || isRestNow || (cs && cs.kind === 'timed')) && rem <= 3) {
       var c = Math.ceil(rem);
       if (c >= 1 && c !== gd.lastBeep) {
         gd.lastBeep = c; beepShort();
-        if (gd.hp !== 'run') { say(['', 'uno', 'dos', 'tres'][c]); try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ } }
+        say(['', 'uno', 'dos', 'tres'][c]); try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* sin vibración */ }
       }
     }
     gdUpdate();
@@ -3245,7 +3249,7 @@
         }
         opts += '<h3>Pausa entre ejercicios</h3>' + gdChips([20, 30, 45, 60], gd.rest, 'grest', 's', ' s');
         var wl = phaseList(PLAN.entrada, r.type, gd.xp), cl = phaseList(PLAN.calma, r.type, gd.xp);
-        var wmin = Math.round((wl.reduce(function (a, f) { return a + f[1]; }, 0) + 10 + 5 * wl.length) / 60), cmin = Math.round((cl.reduce(function (a, f) { return a + f[1]; }, 0) + 5 * cl.length) / 60);
+        var wmin = Math.round((wl.reduce(function (a, f) { return a + f[1]; }, 0) + 10 + 10 * wl.length) / 60), cmin = Math.round((cl.reduce(function (a, f) { return a + f[1]; }, 0) + 10 * cl.length) / 60);
         if (!gd.single) opts += '<label class="switch"><input type="checkbox" data-a="gwarm"' + (gd.warm ? ' checked' : '') + '><span>Calentamiento (unos ' + wmin + ' min)</span></label>' +
           '<label class="switch"><input type="checkbox" data-a="gcool"' + (gd.cool ? ' checked' : '') + '><span>Vuelta a la calma (unos ' + cmin + ' min)</span></label>';
         opts += '<h3>Ejercicios</h3><ol class="steps">' + r.work.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
@@ -3651,6 +3655,10 @@
       case 'iprev': ui.intro = Math.max(0, ui.intro - 1); introRender(); break;
       case 'idone': introDone(); break;
       case 'ggps': gd.gps = !gd.gps; gdRender(); break;
+      case 'sbl':
+        db.settings.blackLock = !db.settings.blackLock; save();
+        if (tk) trkRender(); else if (gd) gdRender();
+        break;
       case 'gblack': if (tk) { tk.black = !tk.black; trkRender(); } else { gd.black = !gd.black; gdRender(); } break;
       case 'trkopen': trkOpen(); break;
       case 'tgoal': if (tk && tk.st === 'idle') { tk.goal = +ds.v || 0; trkRender(); } break;
@@ -3823,6 +3831,19 @@
     if (!b || b.disabled) return;
     pinScroll(b);
     act(b.dataset.a, b.dataset);
+  });
+  /* Pantalla negra con bloqueo: hay que mantener apretado ~1,2 s para salir (un roce no la cierra). */
+  var boT = null;
+  function boEnd() { clearTimeout(boT); boT = null; var b = document.querySelector('.blackout.holding'); if (b) b.classList.remove('holding'); }
+  document.addEventListener('pointerdown', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.blackout[data-lock]');
+    if (!b) return;
+    b.classList.add('holding'); clearTimeout(boT);
+    boT = setTimeout(function () { boT = null; act('gblack', {}); }, 1200);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { document.addEventListener(n, function () { if (boT) boEnd(); }, true); });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('blackout') && ev.target.dataset.lock) { ev.preventDefault(); act('gblack', {}); }
   });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'notes') edit(ui.day, function (e) { e.notes = ev.target.value; });
